@@ -32,7 +32,38 @@
   border-radius: 10px;
   min-height: 44px;
 }
-.settings-link {
+.sync-button {
+  position: relative;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sync-button i {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1px solid var(--background);
+}
+.is-syncing svg {
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-syncing svg {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+.icon-button {
   display: grid;
   place-items: center;
   width: 44px;

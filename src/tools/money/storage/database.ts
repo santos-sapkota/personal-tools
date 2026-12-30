@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { upgradeItem, type FirstVersionRecord } from './firstVersion';
 import type { Change, Item } from './items';
+import { isNewer } from './merge';
 
 const NAME = 'personal-tools-money';
 
@@ -9,6 +10,11 @@ export interface DeviceInfo {
   startedAt?: number;
   lastBackupAt?: number;
   isExample?: boolean;
+  /** Names this set of records, so sync can tell whether another device has the same one. */
+  recordsId?: string;
+  lastSyncedAt?: number;
+  /** The Google account to sync with. */
+  syncEmail?: string;
 }
 
 interface Schema extends DBSchema {
@@ -89,7 +95,22 @@ export async function load(): Promise<Saved> {
 
 /** Saves all the changes together, or none of them. */
 export async function save(changes: Change[], device: DeviceInfo = {}): Promise<Saved> {
-  const changed = changes.map((change) => ({ ...change, changedAt: nextTime() }));
+  return write(
+    changes.map((change) => ({ ...change, changedAt: nextTime() })),
+    device,
+  );
+}
+
+/** Saves items from another device, skipping any that were changed here since. */
+export async function addNewer(items: Map<string, Item>, device: DeviceInfo): Promise<Saved> {
+  const newer = [...items.values()].filter((item) => {
+    const current = saved.items.get(item.key);
+    return !current || isNewer(item, current);
+  });
+  return write(newer, device);
+}
+
+async function write(changed: Item[], device: DeviceInfo): Promise<Saved> {
   const next: Saved = {
     items: new Map(saved.items),
     device: { ...saved.device, ...device },

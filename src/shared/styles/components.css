@@ -228,6 +228,29 @@ dialog details[open] .field {
   gap: 12px;
   align-items: end;
 }
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.choice:has(:checked) {
+  border-color: var(--accent);
+}
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.choice small {
+  display: block;
+  color: var(--text-soft);
+}
 .form-error {
   color: var(--accent);
   font-weight: 600;

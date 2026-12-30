@@ -1,6 +1,6 @@
 # Personal tools
 
-One app that holds my everyday tools. It installs on a phone or computer, works without internet, and keeps its records only on the device. Money manager is the first tool.
+One app that holds my everyday tools. It installs on a phone or computer, works without internet, and keeps its records on the device. Devices can sync through my own Google Drive. Money manager is the first tool.
 
 Live at https://santos-sapkota.github.io/personal-tools/
 
@@ -29,11 +29,11 @@ Pushing to `main` runs the checks and tests, then publishes the app (`.github/wo
 src/
   main.tsx              Starts the app
   app/                  The shell: list of tools, addresses, update notice
-  shared/               Used by every tool: dates, amounts, buttons, forms, styles
+  shared/               Used by every tool: dates, amounts, buttons, forms, styles, Google sign-in
   tools/money/          Money manager
     model/              What an account, an entry and the settings are  ← start here
     rules/              The calculations: balances, reports, who owes whom
-    storage/            The device database, backups, Excel export, example data
+    storage/            The device database, backups, sync, Excel export, example data
     state/              Connects the records to the screens
     screens/            One file for each screen and report
     forms/              One file for each form
@@ -70,6 +70,29 @@ storage  →  state (useMoney)  →  rules  →  screens
 
 ## Saved records
 
-Each account, entry and setting is saved as its own item: `{ key, value, changedAt }`. A deleted item keeps its key with an empty value. This lets a later sync merge two devices item by item, keeping the newest.
+Each account, entry and setting is saved as its own item: `{ key, value, changedAt }`. A deleted item keeps its key with an empty value. This lets sync merge two devices item by item, keeping the newest.
 
 A backup file is `{ app, version, savedAt, items }`. `storage/firstVersion.ts` converts records and backups from the app's first version.
+
+## Sync with Google Drive
+
+Tapping Sync signs in with Google, reads `Money manager sync.json` from Drive, merges it with this device, and saves the result in both places. There is no server.
+
+| File                              | Job                                                              |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `shared/google/signIn.ts`         | Goes to Google's sign-in page and back                           |
+| `shared/google/drive.ts`          | Finds, reads and writes one file in Drive                        |
+| `shared/google/clientId.ts`       | Tells Google which app is asking. Sync is hidden while it's empty |
+| `tools/money/storage/merge.ts`    | Joins the items of two devices                                   |
+| `tools/money/storage/sync.ts`     | The steps of a sync, and when to ask which records to keep       |
+| `tools/money/state/SyncContext.tsx` | Runs a sync and tells the person what happened                 |
+
+The app may only open files it made itself (`drive.file`), never the rest of the Drive.
+
+To set up Google once:
+
+1. Create a Google Cloud project in Personal mode, and turn on the Google Drive API.
+2. Create an OAuth client of type **Web application**.
+   - Authorised JavaScript origin: `https://santos-sapkota.github.io`
+   - Authorised redirect URI: `https://santos-sapkota.github.io/personal-tools/`
+3. Put its client ID in `clientId.ts`. The ID is public. The client secret isn't used, so never add it here.

@@ -25,8 +25,6 @@ export function useSaveBackup() {
   };
 }
 
-/** How many changes are not in a backup yet. */
-export function countUnsaved({ items, device }: Saved): number {
-  const lastBackupAt = device.lastBackupAt ?? 0;
-  return [...items.values()].filter((item) => item.changedAt > lastBackupAt).length;
-}
+/** How many changes were made after a backup or a sync. */
+export const countChangesSince = ({ items }: Saved, time = 0): number =>
+  [...items.values()].filter((item) => item.changedAt > time).length;

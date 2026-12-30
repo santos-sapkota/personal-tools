@@ -47,7 +47,10 @@ export function EraseForm({ onClose }: { onClose: () => void }) {
     >
       <p>
         This removes {data.accounts.length} accounts and {data.entries.length} entries from this
-        device. Without a backup, they can’t be brought back later.
+        device.{' '}
+        {saved.device.lastSyncedAt
+          ? 'The copy in your Google Drive stays, and syncing brings it back.'
+          : 'Without a backup, they can’t be brought back later.'}
       </p>
     </FormDialog>
   );

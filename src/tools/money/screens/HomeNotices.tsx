@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
-import { countUnsaved, useSaveBackup } from '../state/useSaveBackup';
+import { canSync, useSync } from '../state/SyncContext';
+import { countChangesSince, useSaveBackup } from '../state/useSaveBackup';
 import { canSave } from '../storage/database';
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -13,8 +14,12 @@ export function HomeNotices() {
   const openForm = useOpenForm();
   const saveBackup = useSaveBackup();
 
-  const unsaved = countUnsaved(saved);
-  const lastSafe = device.lastBackupAt ?? device.startedAt ?? Date.now();
+  const { sync, isSyncing } = useSync();
+  const usesSync = canSync && device.lastSyncedAt !== undefined;
+
+  const lastCopyAt = Math.max(device.lastBackupAt ?? 0, device.lastSyncedAt ?? 0);
+  const unsaved = countChangesSince(saved, lastCopyAt);
+  const lastSafe = lastCopyAt || (device.startedAt ?? Date.now());
   const needsBackup = unsaved > 0 && Date.now() - lastSafe > ONE_WEEK;
 
   return (
@@ -28,8 +33,16 @@ export function HomeNotices() {
         <Notice text="This browser won’t let the app save. Anything you enter will be lost when you close it. Open it in a normal window, not a private one." />
       )}
       {needsBackup && !device.isExample && (
-        <Notice text={`${unsaved} ${unsaved === 1 ? 'change' : 'changes'} not in a backup yet.`}>
-          <button onClick={saveBackup}>Save a backup</button>
+        <Notice
+          text={`${unsaved} ${unsaved === 1 ? 'change' : 'changes'} ${usesSync ? 'not synced' : 'not in a backup'} yet.`}
+        >
+          {usesSync ? (
+            <button disabled={isSyncing} onClick={() => void sync()}>
+              Sync now
+            </button>
+          ) : (
+            <button onClick={saveBackup}>Save a backup</button>
+          )}
         </Notice>
       )}
       {summary.needsDollarRate && (

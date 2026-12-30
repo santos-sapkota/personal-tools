@@ -8,10 +8,21 @@ const APP = 'money-manager';
 export interface Backup {
   items: Map<string, Item>;
   savedAt: Date | null;
+  /** Only in the file used for syncing. */
+  recordsId?: string;
+  isExample?: boolean;
 }
 
-export const writeBackup = (items: Iterable<Item>): string =>
-  JSON.stringify({ app: APP, version: 2, savedAt: new Date().toISOString(), items: [...items] });
+type SyncDetails = Pick<Backup, 'recordsId' | 'isExample'>;
+
+export const writeBackup = (items: Iterable<Item>, details: SyncDetails = {}): string =>
+  JSON.stringify({
+    app: APP,
+    version: 2,
+    savedAt: new Date().toISOString(),
+    ...details,
+    items: [...items],
+  });
 
 /** Reads a backup as plain data. If any part looks wrong, the whole file is refused. */
 export function readBackup(text: string): Backup {
@@ -23,6 +34,8 @@ export function readBackup(text: string): Backup {
     return {
       items: new Map(items.map((item) => [item.key, item])),
       savedAt: Number.isNaN(savedAt.getTime()) ? null : savedAt,
+      recordsId: isName(file.recordsId) ? file.recordsId : undefined,
+      isExample: file.isExample === true,
     };
   } catch {
     throw new Error('That isn’t a complete Money manager backup, so nothing was changed.');

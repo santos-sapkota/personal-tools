@@ -23,6 +23,8 @@ interface Money {
   save: (changes: Change[], device?: DeviceInfo) => Promise<void>;
   /** Swaps all records for others. Gives a function that puts the old ones back. */
   replaceEverything: (next: Saved) => Promise<() => Promise<void>>;
+  /** Reads the records again after something else changed them, such as a sync. */
+  reload: () => Promise<void>;
   findAccount: (id: string) => Account | undefined;
   accountName: (id: string) => string;
   /** An exact amount, in the main currency unless another is given. */
@@ -43,11 +45,12 @@ export function useMoney(): Money {
 export function MoneyProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Saved | null>(null);
 
+  const reload = useCallback(async () => setSaved(await database.load()), []);
+
   useEffect(() => {
-    const refresh = () => void database.load().then(setSaved);
-    refresh();
-    return database.onChangeInOtherTab(refresh);
-  }, []);
+    void reload();
+    return database.onChangeInOtherTab(() => void reload());
+  }, [reload]);
 
   const save = useCallback(async (changes: Change[], device?: DeviceInfo) => {
     setSaved(await database.save(changes, device));
@@ -65,16 +68,15 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   );
 
   const money = useMemo(
-    () => saved && buildMoney(saved, save, replaceEverything),
-    [saved, save, replaceEverything],
+    () => saved && buildMoney(saved, { save, replaceEverything, reload }),
+    [saved, save, replaceEverything, reload],
   );
   return money && <MoneyContext value={money}>{children}</MoneyContext>;
 }
 
 function buildMoney(
   saved: Saved,
-  save: Money['save'],
-  replaceEverything: Money['replaceEverything'],
+  actions: Pick<Money, 'save' | 'replaceEverything' | 'reload'>,
 ): Money {
   const data = toMoneyData(saved.items.values(), guessCurrency());
   const { mainCurrency } = data.settings;
@@ -83,8 +85,7 @@ function buildMoney(
     data,
     summary: summarise(data),
     saved,
-    save,
-    replaceEverything,
+    ...actions,
     findAccount,
     accountName: (id) => findAccount(id)?.name ?? 'Removed account',
     money: (amount, currency = mainCurrency) => formatMoney(amount, currency),

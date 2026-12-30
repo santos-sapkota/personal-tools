@@ -1,24 +1,32 @@
 /*
  * Uses the built app in a real browser, the way a person would.
- *   npm run build && CHROME=/path/to/chrome npm run e2e
+ *   CHROME=/path/to/chrome npm run e2e
+ * Add the name of one part, such as "-- syncTwoDevices", to run only that.
+ * Google is played by e2e/fakeGoogle.mjs, so nothing reaches a real Drive.
  * Screenshots go to e2e/output.
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { build, preview } from 'vite';
+import { fakeGoogle } from './fakeGoogle.mjs';
 
 const OUTPUT = new URL('./output/', import.meta.url).pathname;
 mkdirSync(OUTPUT, { recursive: true });
 
-const server = await preview({ preview: { port: 4180 } });
+// A build of its own, because sync only shows once there is a Google client ID.
+process.env.VITE_GOOGLE_CLIENT_ID = 'test-client';
+const outDir = `${OUTPUT}app`;
+await build({ build: { outDir, emptyOutDir: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir }, preview: { port: 4180 } });
 const address = 'http://localhost:4180/personal-tools/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const problems = [];
 
 try {
-  await Promise.all([everydayUse(), exampleOnEveryScreen()]);
-  await offlineUse();
+  const parts = { everydayUse, exampleOnEveryScreen, offlineUse, syncTwoDevices };
+  const chosen = process.argv[2] ? [parts[process.argv[2]]] : Object.values(parts);
+  await Promise.all(chosen.map((part) => part()));
   assert.deepEqual(problems, []);
   console.log('Everything worked.');
 } finally {
@@ -27,15 +35,19 @@ try {
   await server.close();
 }
 
-async function openApp() {
+async function openApp(google) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     timezoneId: 'Asia/Kathmandu',
   });
+  await google?.connect(context);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (error) => problems.push(error.message));
-  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  page.on('console', (message) => {
+    const isGoogle = message.location().url.startsWith('https://www.googleapis.com'); // Refused on purpose.
+    if (message.type() === 'error' && !isGoogle) problems.push(message.text());
+  });
   await page.goto(address);
   return { context, page, ...actions(page) };
 }
@@ -291,4 +303,141 @@ async function offlineUse() {
   await page.goto(address + '#/money/add');
   await form.getByText('Add entry').first().waitFor();
   await context.close();
+}
+
+async function syncTwoDevices() {
+  const google = fakeGoogle(address);
+  const phone = await openApp(google);
+  const computer = await openApp(google);
+  const isSynced = (device) =>
+    device.page
+      .getByRole('status')
+      .getByText(/^Synced/)
+      .waitFor();
+  const syncButton = (device) => device.button(/^Sync/);
+  const syncAgain = async (device) => {
+    await syncButton(device).click();
+    await device.button('Sync').waitFor(); // Named "Syncing" until it's done.
+    await isSynced(device);
+  };
+  const hasLunch = (device, amount) => device.button(new RegExp(`^Lunch.*${amount}`)).waitFor();
+
+  // Saying no to Google changes nothing
+  await phone.button('Bank or debit card').click();
+  await phone.fill({ Name: 'My bank', 'Balance right now': '1000' });
+  await phone.submit('Save account');
+  await phone.goTo('Settings');
+  google.refuseNext = true;
+  await phone.button(/^Sync with Google Drive/).click();
+  await phone.page.getByText('Google sign-in was cancelled').waitFor();
+
+  // The first device starts the file, and a new one gets everything from it
+  await phone.button(/^Sync with Google Drive/).click();
+  await isSynced(phone);
+  assert.ok(!phone.page.url().includes('token'), 'The pass stays in the address');
+  assert.ok(phone.page.url().endsWith('#/money/settings'));
+  await phone.page.getByText('Last synced').waitFor();
+  await phone.picture('sync settings');
+  await computer.picture('sync setup');
+  await computer.button('Get them from Google Drive').click();
+  await computer.page.getByText('Now using the records from Google Drive').waitFor();
+  assert.equal(await computer.total('In accounts'), 'Rs 1,000');
+
+  // Both add something, then both have both
+  await phone.addEntry('Expense', { Amount: '100', Note: 'Lunch' });
+  await computer.addEntry('Income', { Amount: '500' });
+  await phone.button('Sync, changes waiting').waitFor();
+  await phone.picture('sync waiting');
+  await syncAgain(phone);
+  await syncAgain(computer);
+  await syncAgain(phone);
+  for (const device of [phone, computer]) {
+    assert.equal(await device.total('In accounts'), 'Rs 1,400');
+  }
+
+  // Both edit the same entry: the later edit wins. Then a deletion reaches the other device.
+  for (const [device, amount] of [
+    [computer, '200'],
+    [phone, '300'],
+  ]) {
+    await device.goTo('Entries');
+    await device.button(/^Lunch/).click();
+    await device.fill({ Amount: amount });
+    await device.submit('Save changes');
+  }
+  await syncAgain(phone);
+  await syncAgain(computer);
+  await hasLunch(computer, 300);
+  await computer.button(/^Lunch/).click();
+  await computer.submit('Delete');
+  await syncAgain(computer);
+  await syncAgain(phone);
+  await phone.button(/^Lunch/).waitFor({ state: 'detached' });
+
+  // An entry on an account the other device deleted keeps the account
+  await phone.goTo('Home');
+  await phone.button('Add account').click();
+  await phone.fill({ Name: 'Pocket' });
+  await phone.submit('Save account');
+  await syncAgain(phone);
+  await syncAgain(computer);
+  await computer.goTo('Home');
+  await computer.page.locator('summary', { hasText: 'Pocket' }).click();
+  await computer.button('Edit').click();
+  await computer.submit('Delete');
+  await phone.addEntry('Income', { Amount: '50', Into: ['Pocket (Rs 0)'] });
+  await syncAgain(computer);
+  await syncAgain(phone);
+  await syncAgain(computer);
+  await computer.page.locator('summary', { hasText: 'Pocket' }).waitFor();
+  assert.equal(await computer.total('In accounts'), await phone.total('In accounts'));
+
+  // A failed upload loses nothing, and the next sync finishes the job
+  await phone.addEntry('Income', { Amount: '7' });
+  google.failNextUpload = true;
+  await syncButton(phone).click();
+  await phone.page.getByText('Google Drive had a problem').waitFor();
+  await phone.button('Sync, changes waiting').waitFor();
+  await syncAgain(phone);
+
+  // Opening a backup makes a new set of records, so each device asks which to keep
+  await phone.goTo('Settings');
+  await phone.button(/^Erase everything/).click();
+  await phone.submit('Erase everything');
+  await phone.button('Try it with example data').click();
+  await phone.goTo('Settings');
+  await phone.button(/^Sync with Google Drive/).click();
+  await phone.form.getByText('Which records do you want?').waitFor();
+  await phone.page.screenshot({ path: `${OUTPUT}sync choose.png` });
+  await phone.form.getByRole('button', { name: 'Keep these' }).click();
+  await phone.form.getByText('Choose which records to keep.').waitFor();
+  await phone.form.getByLabel(/^This device/).check();
+  await phone.submit('Keep these');
+  await isSynced(phone);
+
+  const before = await computer.total('In accounts');
+  await syncButton(computer).click();
+  await computer.form.getByLabel(/^Google Drive/).check();
+  await computer.submit('Keep these');
+  await computer.page.getByText('This is example data').waitFor();
+  await computer.button('Undo').click();
+  await computer.page.getByText('This is example data').waitFor({ state: 'detached' });
+  assert.equal(await computer.total('In accounts'), before);
+
+  // The pass runs out: Google is asked again, with the same account
+  google.endPasses();
+  await syncButton(computer).click();
+  await computer.page.getByText('Please sign in to Google again.').waitFor();
+  await syncButton(computer).click();
+  await computer.form.getByText('Which records do you want?').waitFor();
+  assert.equal(google.lastEmail, 'me@example.com');
+
+  // An answer that we didn't ask for is ignored
+  await computer.page.goto('about:blank');
+  await computer.page.goto(`${address}#access_token=stolen&state=wrong&expires_in=3600`);
+  await computer.page.getByText('That sign-in didn’t finish here').waitFor();
+  assert.ok(!computer.page.url().includes('stolen'));
+  assert.equal(google.files.length, 1);
+  await phone.context.close();
+  await computer.context.close();
 }
