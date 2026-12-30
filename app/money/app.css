@@ -53,3 +53,5 @@ dialog details[open] label{margin-top:8px}
 @media(max-width:640px){#brand{display:block}.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}#toast{bottom:calc(78px + env(safe-area-inset-bottom))}#pig{width:112px}.duo{display:grid;gap:12px}dialog{padding:20px 18px}}
 @media(max-width:380px){.seg button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* iPhones give date boxes a fixed width of their own, which pushed them over their neighbour. */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}input::-webkit-date-and-time-value{text-align:left}

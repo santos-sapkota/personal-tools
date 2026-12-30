@@ -262,7 +262,7 @@ const FORMS = {
       h += f('fw', 'Who was it for?', { sel: [...o.map(x => [x, x === 'Together' && S.together ? `Together (me and ${S.together})` : x]), ['+', 'Someone else…']] }) + (F.fw === '+' ? f('fwo', 'Their name', { list: 'names' }) : '');
     }
     if (['expense', 'split', 'give'].includes(T)) h += `<details ${F.project ? 'open' : ''}><summary class="soft">Part of a trip or project?</summary>${f('project', 'Trip or project', { list: 'subs', max: 40, ph: 'Such as Pokhara trip' })}</details>`;
-    return h + `<div class="pair">${f('date', 'Date', { type: 'date' })}${f('note', 'Note', { ph: 'Optional' })}</div>` + end(F.id ? 'Save changes' : 'Add entry', F.id ? '<button type="button" data-do="copy">Copy</button><button type="button" data-do="del">Delete</button>' : '');
+    return h + f('date', 'Date', { type: 'date' }) + f('note', 'Note', { ph: 'Optional' }) + end(F.id ? 'Save changes' : 'Add entry', F.id ? '<button type="button" data-do="copy">Copy</button><button type="button" data-do="del">Delete</button>' : '');
   },
   acc() {
     const cr = F.type === 'credit', dl = F.type === 'dollar', cs = [...new Set([base(), 'USD'])], plain = Object.entries(KINDS).filter(([k]) => k !== 'credit' && k !== 'dollar');
