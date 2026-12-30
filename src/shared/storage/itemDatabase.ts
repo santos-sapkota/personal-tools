@@ -1,0 +1,112 @@
+import { openDB, type IDBPDatabase } from 'idb';
+
+/**
+ * One saved thing, such as a bill or a rate. Everything is saved as small separate items, so that
+ * a later sync can merge two devices one by one and keep whichever changed last.
+ */
+export interface Item<Value> {
+  /** What kind of thing it is and its id: "bill:<id>". */
+  key: string;
+  /** Null once deleted, so a deletion can be synced too. */
+  value: Value | null;
+  changedAt: number;
+}
+
+export type Change<Value> = Pick<Item<Value>, 'key' | 'value'>;
+
+/** What is saved, mirrored in memory. The screens read this and never touch the database. */
+export interface Saved<Value, Device> {
+  items: Map<string, Item<Value>>;
+  /** Facts about this device that are never part of a backup. */
+  device: Device;
+}
+
+/** A tool's own database on this device. Nothing opens until it is first used. */
+export function createItemDatabase<Value, Device extends object>(name: string) {
+  type Contents = Saved<Value, Partial<Device>>;
+  let database: IDBPDatabase | null = null;
+  let saved: Contents = { items: new Map(), device: {} };
+  let latest = 0;
+
+  const otherTabs = 'BroadcastChannel' in globalThis ? new BroadcastChannel(name) : null;
+
+  async function connect() {
+    try {
+      return await openDB(name, 1, {
+        upgrade(db) {
+          db.createObjectStore('items', { keyPath: 'key' });
+          db.createObjectStore('device');
+        },
+        // A newer version of the app is opening in another tab, so step aside and reload.
+        blocking: () => {
+          database?.close();
+          location.reload();
+        },
+      });
+    } catch (error) {
+      console.error('Records can’t be saved in this browser.', error);
+      return null;
+    }
+  }
+
+  async function load(): Promise<Contents> {
+    database ??= await connect();
+    if (!database) return saved;
+    const [items, device] = await Promise.all([
+      database.getAll('items') as Promise<Item<Value>[]>,
+      database.get('device', 'info') as Promise<Partial<Device> | undefined>,
+    ]);
+    saved = { items: new Map(items.map((item) => [item.key, item])), device: device ?? {} };
+    return saved;
+  }
+
+  /** Writes everything together, or none of it. */
+  async function write(next: Contents, changed: Iterable<Item<Value>>, clearFirst: boolean) {
+    if (database) {
+      const transaction = database.transaction(['items', 'device'], 'readwrite', {
+        durability: 'strict',
+      });
+      const items = transaction.objectStore('items');
+      await Promise.all([
+        clearFirst && items.clear(),
+        ...[...changed].map((item) => items.put(item)),
+        transaction.objectStore('device').put(next.device, 'info'),
+        transaction.done,
+      ]);
+    }
+    saved = next;
+    otherTabs?.postMessage('changed');
+    return saved;
+  }
+
+  /** The time now, but always later than any saved change, even if the clock was set back. */
+  function nextTime(): number {
+    for (const item of saved.items.values()) latest = Math.max(latest, item.changedAt);
+    latest = Math.max(Date.now(), latest + 1);
+    return latest;
+  }
+
+  return {
+    load,
+
+    save(changes: Change<Value>[], device: Partial<Device> = {}): Promise<Contents> {
+      const changed = changes.map((change) => ({ ...change, changedAt: nextTime() }));
+      const items = new Map(saved.items);
+      for (const item of changed) items.set(item.key, item);
+      return write({ items, device: { ...saved.device, ...device } }, changed, false);
+    },
+
+    /** Swaps everything on this device for something else, such as a backup or nothing at all. */
+    replaceEverything: (next: Contents): Promise<Contents> =>
+      write(next, next.items.values(), true),
+
+    /** False when the browser refuses to store anything, as some private windows do. */
+    canSave: () => database !== null,
+
+    /** Tells when another open tab changed something. Gives a function that stops listening. */
+    onChangeInOtherTab(listener: () => void): () => void {
+      otherTabs?.addEventListener('message', listener);
+      return () => otherTabs?.removeEventListener('message', listener);
+    },
+  };
+}

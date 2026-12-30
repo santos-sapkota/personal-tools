@@ -14,6 +14,8 @@ import { GOOGLE_CLIENT_ID } from './clientId';
 const PERMISSION = 'https://www.googleapis.com/auth/drive.file';
 const SIGN_IN_PAGE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const STARTED = 'personal-tools-sign-in';
+/** Where to go when we can't tell where a sign-in began: the only tool that syncs so far. */
+const USUAL_PLACE = '#/money/home';
 const ONE_HOUR = 60 * 60 * 1000;
 
 let pass: { token: string; endsAt: number } | null = null;
@@ -55,7 +57,7 @@ export function finishSignIn() {
 
   // The state proves that this answer belongs to a sign-in that began here.
   const isOurs = started !== null && answer.get('state') === started.state;
-  const returnTo = isOurs && started.returnTo.startsWith('#/') ? started.returnTo : '';
+  const returnTo = isOurs && started.returnTo.startsWith('#/') ? started.returnTo : USUAL_PLACE;
   history.replaceState(null, '', location.pathname + returnTo);
   result = isOurs ? accept(answer) : failed('That sign-in didn’t finish here. Please sync again.');
 }

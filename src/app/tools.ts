@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { MoneyTool } from '../tools/money/MoneyTool';
+import { RentTool } from '../tools/rent/RentTool';
 
 export interface Tool {
   /** The tool's address after "#/", such as "#/money". */
@@ -17,5 +18,11 @@ export const TOOLS: Tool[] = [
     name: 'Money manager',
     description: 'Accounts, people and reports',
     Component: MoneyTool,
+  },
+  {
+    path: 'rent',
+    name: 'Rent manager',
+    description: 'Monthly bills for each floor',
+    Component: RentTool,
   },
 ];

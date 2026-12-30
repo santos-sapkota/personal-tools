@@ -1,5 +1,5 @@
 import { ADDRESS } from './addresses';
-import { TopBar } from './components/TopBar';
+import { MoneyTopBar } from './components/MoneyTopBar';
 import './money.css';
 import { AddEntryShortcut } from './screens/AddEntryShortcut';
 import { EntriesScreen } from './screens/EntriesScreen';
@@ -15,7 +15,7 @@ export function MoneyTool({ place }: { place: string[] }) {
   return (
     <MoneyProvider>
       <FormsProvider>
-        <TopBar current={addressOf(place[0])} />
+        <MoneyTopBar current={addressOf(place[0])} />
         <CurrentScreen place={place} />
       </FormsProvider>
     </MoneyProvider>
