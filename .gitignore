@@ -1,6 +1,7 @@
 node_modules/
 dist/
-preview/
+e2e/output/
+# Never commit real records.
 *.mmbak
 *.xlsx
 *.csv

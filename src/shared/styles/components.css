@@ -1,0 +1,278 @@
+/* Building blocks from shared/components. */
+
+/* Screen: a title, sometimes a button beside it, and content */
+.screen {
+  max-width: 712px;
+  margin: auto;
+  padding: 28px 16px 40px;
+}
+.screen-title {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.section-title {
+  margin: 30px 0 4px;
+}
+
+/* Row: one line of a list, with text on the left and an amount on the right */
+.row {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font-weight: 500;
+}
+.row-text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.row-value {
+  flex: none;
+  max-width: 60%;
+  text-align: right;
+}
+.row small {
+  display: block;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+/* A row that opens has an arrow at its end */
+summary.row {
+  list-style: none;
+}
+summary.row::-webkit-details-marker {
+  display: none;
+}
+summary.row::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 4px 2px;
+  border: solid var(--text-soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+details[open] > summary.row::after {
+  margin-bottom: -4px;
+  transform: rotate(-135deg);
+}
+.row-details {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+}
+
+/* SumLine: a label and an amount, as in a bill */
+.sum-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 0;
+}
+.sum-line.total {
+  color: var(--text);
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 7px;
+}
+
+/* Bar: a label, an amount and how large it is */
+.bar {
+  margin-bottom: 14px;
+}
+.bar p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.bar-track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--tint);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--text-soft);
+  border-radius: 6px;
+}
+.bar-fill.highlight {
+  background: var(--button);
+}
+
+/* Segments: choose one of a few */
+.segments {
+  display: flex;
+  gap: 2px;
+  background: var(--tint);
+  border-radius: 12px;
+  padding: 4px;
+}
+.segments button {
+  flex: 1 1 auto;
+  font-size: 14.5px;
+  border-color: transparent;
+  background: none;
+  padding: 6px 4px;
+  white-space: nowrap;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--background);
+}
+@media (max-width: 380px) {
+  .segments button {
+    font-size: 13px;
+  }
+}
+
+/* Stepper: ‹ December 2026 › */
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.stepper button {
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  font-size: 22px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notice {
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.notice p {
+  flex: 1 1 220px;
+}
+
+/* FormDialog and its fields */
+dialog {
+  border: 0;
+  border-radius: 22px;
+  padding: 24px;
+  width: min(540px, calc(100vw - 24px));
+  max-height: 92dvh;
+  overflow: auto;
+  background: var(--background);
+  color: var(--text);
+}
+dialog::backdrop {
+  background: #00000073;
+}
+dialog h2 {
+  font-size: 24px;
+}
+dialog form {
+  display: grid;
+  gap: 14px;
+}
+.field {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+}
+.field :is(input, select) {
+  margin-top: 4px;
+  font-weight: 400;
+}
+.field small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+.field.large input {
+  font: 600 30px var(--heading-font);
+}
+dialog details[open] .field {
+  margin-top: 8px;
+}
+.side-by-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.form-error {
+  color: var(--accent);
+  font-weight: 600;
+}
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.form-buttons .primary {
+  flex: 1;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 18px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--background);
+}
+.toast button {
+  background: none;
+  border: 0;
+  padding: 4px;
+  color: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .toast {
+    bottom: calc(78px + env(safe-area-inset-bottom)); /* Clear of the tabs. */
+  }
+  dialog {
+    padding: 20px 18px;
+  }
+}
+.screen > .link {
+  margin-inline-start: -8px; /* Lines its text up with the rest of the screen. */
+}
