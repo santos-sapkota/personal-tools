@@ -1,6 +1,6 @@
 # Personal tools
 
-One app that holds my everyday tools. It installs on a phone or computer, works without internet, and keeps its records on the device. Devices can sync through my own Google Drive. Money manager is the first tool.
+One app that holds my everyday tools. It installs on a phone or computer, works without internet, and keeps its records on the device. Devices can sync through my own Google Drive. Its tools so far are Money manager and Rent manager.
 
 Live at https://santos-sapkota.github.io/personal-tools/
 
@@ -38,6 +38,7 @@ src/
     screens/            One file for each screen and report
     forms/              One file for each form
     components/         Small pieces only this tool uses
+  tools/rent/           Rent manager, in the same folders as Money manager
 build/                  Offline copy and security policy, added when building
 e2e/                    Uses the finished app in a real browser
 ```
@@ -57,6 +58,8 @@ storage  →  state (useMoney)  →  rules  →  screens
 
 **The most important file is `rules/effects.ts`.** Its `effectOf(entry)` says what each type of entry does to accounts, people and spending. Every balance and report is built from it, so a rule is only ever changed in one place.
 
+Rent manager works the same way. Its **`rules/bills.ts`** works out every bill, `rules/note.ts` writes the note a tenant receives, and rates are saved with the month they start from, so old bills never change. Its months are Nepali, and `shared/nepaliDates.ts` needs each new year's month lengths added.
+
 ## Common changes
 
 | To change                       | Edit                                                                 |
@@ -66,7 +69,8 @@ storage  →  state (useMoney)  →  rules  →  screens
 | What a type of entry does       | `tools/money/rules/effects.ts`                                       |
 | The Add entry form              | `tools/money/forms/entry/` (`EntryForm`, `EntryFields`, `draft`)     |
 | A report                        | its file in `tools/money/screens/reports/`                           |
-| Add a new tool, such as rent    | a folder in `src/tools/`, then one line in `src/app/tools.ts`        |
+| Words on the rent note          | `NOTE_WORDS` in `tools/rent/model/choices.ts`                        |
+| Add a new tool, such as shares  | a folder in `src/tools/`, then one line in `src/app/tools.ts`        |
 
 ## Saved records
 

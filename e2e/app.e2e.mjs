@@ -24,7 +24,14 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const problems = [];
 
 try {
-  const parts = { everydayUse, exampleOnEveryScreen, offlineUse, syncTwoDevices };
+  const parts = {
+    everydayUse,
+    exampleOnEveryScreen,
+    offlineUse,
+    syncTwoDevices,
+    rentMonth,
+    rentExample,
+  };
   const chosen = process.argv[2] ? [parts[process.argv[2]]] : Object.values(parts);
   await Promise.all(chosen.map((part) => part()));
   assert.deepEqual(problems, []);
@@ -35,7 +42,7 @@ try {
   await server.close();
 }
 
-async function openApp(google) {
+async function openApp(google, tool = 'money') {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     timezoneId: 'Asia/Kathmandu',
@@ -48,7 +55,7 @@ async function openApp(google) {
     const isGoogle = message.location().url.startsWith('https://www.googleapis.com'); // Refused on purpose.
     if (message.type() === 'error' && !isGoogle) problems.push(message.text());
   });
-  await page.goto(address);
+  await page.goto(`${address}#/${tool}`);
   return { context, page, ...actions(page) };
 }
 
@@ -204,7 +211,7 @@ async function everydayUse() {
 
   // A second tab follows along
   const second = await app.context.newPage();
-  await second.goto(address);
+  await second.goto(`${address}#/money`);
   await second.getByText(before).first().waitFor();
   await addEntry('Expense', { Amount: '100' });
   await second.getByText(before).first().waitFor({ state: 'detached' });
@@ -224,7 +231,8 @@ async function download(page, start, name) {
 }
 
 async function exampleOnEveryScreen() {
-  const { context, page, button, goTo, picture } = await openApp();
+  const app = await openApp();
+  const { context, page, button, goTo } = app;
   await button('Try it with example data').click();
   await page.getByText('This is example data').waitFor();
 
@@ -233,59 +241,31 @@ async function exampleOnEveryScreen() {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: size === 'small' ? 'dark' : 'light' });
     await goTo('Home');
-    await check('home', size);
+    await check(app, 'home', size);
     await button('Add entry').click();
-    await checkForm('add entry', size);
+    await checkForm(app, 'add entry', size);
     await goTo('People');
-    await check('people', size);
+    await check(app, 'people', size);
     await page.getByRole('link', { name: /^Mira Aunty/ }).click();
     await page.getByRole('heading', { name: 'Mira Aunty' }).waitFor();
-    await check('person', size);
+    await check(app, 'person', size);
     await goTo('Entries');
-    await check('entries', size);
+    await check(app, 'entries', size);
     await button(/^Taxi/).first().click();
-    await checkForm('edit entry', size);
+    await checkForm(app, 'edit entry', size);
     await goTo('Settings');
-    await check('settings', size);
+    await check(app, 'settings', size);
     await button(/^Clear the example data/).click();
-    await checkForm('clear', size);
+    await checkForm(app, 'clear', size);
     await button(/^Monthly budgets/).click();
-    await checkForm('budgets', size);
+    await checkForm(app, 'budgets', size);
     await goTo('Reports');
     for (const report of ['Month', 'Where it went', '6 months', 'Family', 'Trips']) {
       await button(report).click();
-      await check(`report ${report}`, size);
+      await check(app, `report ${report}`, size);
     }
   }
   await context.close();
-
-  async function check(screen, size) {
-    const isTooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    if (isTooWide) problems.push(`${screen} is too wide on ${size}`);
-    await picture(`${size} ${screen}`);
-  }
-  // Each button's text must fit inside it, on one line.
-  async function checkForm(name, size) {
-    const form = page.getByRole('dialog');
-    const last = form.getByRole('button', { name: 'Cancel' });
-    await last.scrollIntoViewIfNeeded();
-    const squeezed = await form.locator('button').evaluateAll((buttons) =>
-      buttons
-        .filter((button) => {
-          const text = document.createRange();
-          text.selectNodeContents(button);
-          const inner = text.getBoundingClientRect();
-          const outer = button.getBoundingClientRect();
-          const isCut = inner.left < outer.left || inner.right > outer.right;
-          return isCut || inner.height > 1.8 * parseFloat(getComputedStyle(button).fontSize);
-        })
-        .map((button) => button.textContent),
-    );
-    if (squeezed.length) problems.push(`${name} on ${size} squeezes: ${squeezed.join(', ')}`);
-    await page.screenshot({ path: `${OUTPUT}${size} form ${name}.png` });
-    await last.click();
-    await form.waitFor({ state: 'detached' });
-  }
 }
 
 async function offlineUse() {
@@ -440,4 +420,180 @@ async function syncTwoDevices() {
   assert.equal(google.files.length, 1);
   await phone.context.close();
   await computer.context.close();
+}
+
+/* ----- Rent manager ----- */
+
+async function rentMonth() {
+  const app = await openApp(undefined, 'rent');
+  const { page, button, goTo, form, field, fill, submit } = app;
+  const due = async (row) =>
+    page.getByRole('link', { name: row }).locator('.row-value b').innerText();
+  const setRate = async (name, amount) => {
+    await button(new RegExp(`^${name}`)).click();
+    await form.locator('input').first().fill(amount);
+    await field('Starts from').selectOption('Baisakh');
+    await submit('Save rate');
+  };
+
+  // Two floors, one with milk
+  for (const [name, rent, takesMilk] of [
+    ['Ground floor', '10000', false],
+    ['Top floor', '12000', true],
+  ]) {
+    if (takesMilk) await goTo('Floors');
+    await button('Add a floor').click();
+    await form.getByLabel('Floor', { exact: true }).fill(name);
+    await fill({ 'Rent for a month': rent, 'First month': ['Baisakh'] });
+    await field('Meter reading when').fill('100');
+    if (takesMilk) await field('Takes milk').check();
+    await submit('Add floor');
+  }
+  await goTo('Rates');
+  await setRate('Electricity', '10');
+  await setRate('VAT', '5');
+  await setRate('Milk', '100');
+  await setRate('Trash', '500');
+
+  // A reading that can't be right is explained
+  await goTo('Bills');
+  await page.getByRole('link', { name: /^Top floor/ }).click();
+  await button('Add reading').click();
+  await field('Meter reading now').fill('90');
+  await form.getByRole('button', { name: 'Save bill' }).click();
+  await form.getByText('can’t be lower than the last one, 100').waitFor();
+  await field('Meter reading now').fill('150');
+  await field(/^Milk/).first().fill('20');
+  await form.getByText('so 50 units').waitFor();
+  await form.getByText('Rs 15,025').waitFor();
+  await submit('Save bill');
+  await page.getByText('बत्ती (150 - 100) - (50 * 10) = 500 + 5%(25) = 525').waitFor();
+  await page.getByText('जम्मा - 15,025').waitFor();
+
+  // Share it, then pay a little more
+  await download(page, () => button('Share picture').click(), 'rent note.png');
+  await button('Mark as paid').click();
+  await field('Amount received').fill('15100');
+  await form.getByText('Rs 75 extra').waitFor();
+  await submit('Save payment');
+  await page.getByText('Rs 75 comes off the next bill.').waitFor();
+  await page.getByRole('link', { name: /^‹ (?!Rent)/ }).click();
+  assert.equal(await due(/^Top floor/), 'Rs 15,025');
+
+  // Next month takes the extra off, and a corrected rate leaves the paid bill alone
+  await button('Next month').click();
+  await page.getByRole('link', { name: /^Top floor/ }).click();
+  await button('Add reading').click();
+  await field('Meter reading now').fill('150');
+  await form.getByText('Was the meter read?').waitFor();
+  await field(/^Milk/).first().fill('0');
+  await submit('Save bill');
+  await page.getByText('Advance - 75').waitFor();
+  await page.getByText('जम्मा - 12,425').waitFor();
+
+  // A new tenant in the middle of the next month shares it with the old one
+  await goTo('Floors');
+  await page.getByRole('link', { name: /^Ground floor/ }).click();
+  await button('New tenant moves in').click();
+  await fill({ 'Rent for a month': '14000', 'When in the month': ['In the middle, so half rent'] });
+  await submit('Add tenant');
+  await goTo('Bills');
+  await page
+    .getByRole('link', { name: /^Ground floor/ })
+    .nth(1)
+    .waitFor();
+
+  // Everything survives a backup
+  await goTo('Settings');
+  const backup = await download(page, () => button(/^Save a backup/).click(), 'rent.json');
+  await button(/^Erase everything/).click();
+  await submit('Erase everything');
+  await page.getByText('Let’s set up your floors').waitFor();
+  const picker = page.waitForEvent('filechooser');
+  await button('Open a backup').click();
+  await (await picker).setFiles(backup);
+  await submit('Open backup');
+  assert.equal(await due(/^Top floor/), 'Rs 15,025');
+  await app.context.close();
+}
+
+async function rentExample() {
+  const app = await openApp(undefined, 'rent');
+  const { context, page, button, goTo } = app;
+  await button('Try it with example data').click();
+  const sizes = { phone: [390, 844], small: [340, 700], computer: [1280, 900] };
+  for (const [size, [width, height]] of Object.entries(sizes)) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: size === 'small' ? 'dark' : 'light' });
+    await goTo('Bills');
+    await check(app, 'rent bills', size);
+    await page
+      .getByRole('link', { name: /^First floor/ })
+      .first()
+      .click();
+    await button('Add reading').click();
+    await checkForm(app, 'rent reading', size);
+    await goTo('Bills');
+    await button('Previous month').click();
+    await check(app, 'rent last month', size);
+    await page
+      .getByRole('link', { name: /^First floor/ })
+      .first()
+      .click();
+    await button('Share picture').waitFor();
+    await check(app, 'rent bill', size);
+    await button('Mark as paid').click();
+    await checkForm(app, 'rent payment', size);
+    await goTo('Floors');
+    await check(app, 'rent floors', size);
+    await page.getByRole('link', { name: /^Top floor/ }).click();
+    await button('New tenant moves in').waitFor();
+    await check(app, 'rent floor', size);
+    await button('Edit').click();
+    await checkForm(app, 'rent floor', size);
+    await button('New tenant moves in').click();
+    await checkForm(app, 'rent tenant', size);
+    await goTo('Rates');
+    await page.locator('summary', { hasText: 'VAT' }).click();
+    await check(app, 'rent rates', size);
+    await button('Add a new rate').click();
+    await checkForm(app, 'rent rate', size);
+    await goTo('Settings');
+    await check(app, 'rent settings', size);
+    await page.getByRole('link', { name: /see all tools/ }).click();
+    await page.getByRole('heading', { name: 'My tools' }).waitFor();
+    await check(app, 'tools', size);
+    await page.getByRole('link', { name: /^Rent manager/ }).click();
+  }
+  await context.close();
+}
+
+/* ----- Looking at every screen ----- */
+
+async function check({ page, picture }, screen, size) {
+  const isTooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  if (isTooWide) problems.push(`${screen} is too wide on ${size}`);
+  await picture(`${size} ${screen}`);
+}
+// Each button's text must fit inside it, on one line.
+async function checkForm({ page }, name, size) {
+  const form = page.getByRole('dialog');
+  const last = form.getByRole('button', { name: 'Cancel' });
+  await last.scrollIntoViewIfNeeded();
+  const squeezed = await form.locator('button').evaluateAll((buttons) =>
+    buttons
+      .filter((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const inner = text.getBoundingClientRect();
+        const outer = button.getBoundingClientRect();
+        const isCut = inner.left < outer.left || inner.right > outer.right;
+        return isCut || inner.height > 1.8 * parseFloat(getComputedStyle(button).fontSize);
+      })
+      .map((button) => button.textContent),
+  );
+  if (squeezed.length) problems.push(`${name} on ${size} squeezes: ${squeezed.join(', ')}`);
+  await page.screenshot({ path: `${OUTPUT}${size} form ${name}.png` });
+  await last.click();
+  await form.waitFor({ state: 'detached' });
 }

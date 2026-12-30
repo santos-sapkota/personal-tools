@@ -2,8 +2,12 @@
  * Hands a file to the person: the share sheet on phones that support it, otherwise a download.
  * Gives false if they closed the share sheet without choosing anything.
  */
-export async function giveFile(name: string, text: string, type: string): Promise<boolean> {
-  const file = new File([text], name, { type });
+export async function giveFile(
+  name: string,
+  contents: string | Blob,
+  type: string,
+): Promise<boolean> {
+  const file = new File([contents], name, { type });
   const isTouch = matchMedia('(pointer: coarse)').matches;
 
   if (isTouch && navigator.canShare?.({ files: [file] })) {

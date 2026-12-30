@@ -1,0 +1,76 @@
+/* What only the rent tool needs. Shared pieces are in src/shared/styles. */
+
+.wide {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 12px;
+}
+.setup-intro {
+  margin: 8px 0 18px;
+}
+.setup-other {
+  margin: 28px 0 8px;
+}
+.settings-note {
+  margin-top: 28px;
+}
+.month-rows {
+  margin: 8px 0 16px;
+}
+
+/* A bill */
+.bill-back {
+  margin: -20px 0 8px;
+}
+.note-preview {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.note-preview h2 {
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+.note-preview p {
+  padding: 5px 0;
+}
+.note-preview .note-total {
+  margin-top: 12px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.bill-buttons {
+  margin-top: 16px;
+}
+.bill-buttons button {
+  flex: 1;
+  min-height: 50px;
+}
+.paid-notice {
+  margin: 12px 0 0;
+}
+
+/* Choosing months */
+.month-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.month-choices legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.month-choices button {
+  padding: 6px 4px;
+  font-weight: 500;
+}
+.month-choices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}

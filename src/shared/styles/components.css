@@ -307,3 +307,79 @@ dialog details[open] .field {
 .screen > .link {
   margin-inline-start: -8px; /* Lines its text up with the rest of the screen. */
 }
+
+/* TopBar: the tool's name, its tabs and settings */
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--background);
+  border-bottom: 1px solid var(--line);
+  padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
+}
+.top-bar > div {
+  max-width: 680px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.top-bar-name {
+  font-size: 18px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.top-bar-name span {
+  color: var(--text-soft);
+}
+.top-bar-buttons {
+  display: flex;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs a {
+  color: var(--text-soft);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--text-soft);
+}
+.top-bar a[aria-current] {
+  color: var(--text);
+  background: var(--tint);
+}
+
+@media (max-width: 640px) {
+  .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 6;
+    justify-content: space-around;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--background);
+    border-top: 1px solid var(--line);
+  }
+  .screen {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom)); /* Clear of the tabs and a toast. */
+  }
+}
+
+.back-link {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
