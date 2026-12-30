@@ -185,7 +185,7 @@ dialog {
   border-radius: 22px;
   padding: 24px;
   width: min(540px, calc(100vw - 24px));
-  max-height: 92dvh;
+  max-height: calc(100dvh - 24px);
   overflow: auto;
   background: var(--background);
   color: var(--text);
@@ -198,7 +198,7 @@ dialog h2 {
 }
 dialog form {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .field {
   display: block;
@@ -239,6 +239,14 @@ dialog details[open] .field {
 }
 .form-buttons .primary {
   flex: 1;
+}
+.form-buttons.main-on-top .primary {
+  flex-basis: 100%;
+}
+.form-buttons.main-on-top button {
+  flex-grow: 1;
+  padding-inline: 12px;
+  white-space: nowrap;
 }
 
 .toast {

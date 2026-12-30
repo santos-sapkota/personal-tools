@@ -9,7 +9,7 @@ interface Props {
   /** Saves the form. Throw a FormError to keep it open and say what's wrong. */
   onSubmit: () => Promise<void>;
   onClose: () => void;
-  /** More buttons, placed between the main one and Cancel. */
+  /** More buttons. They share a row with Cancel, below the main button. */
   otherButtons?: ReactNode;
   children: ReactNode;
 }
@@ -55,7 +55,7 @@ export function FormDialog(props: Props) {
             {error}
           </p>
         )}
-        <div className="form-buttons">
+        <div className={props.otherButtons ? 'form-buttons main-on-top' : 'form-buttons'}>
           <button className="primary">{props.submitLabel}</button>
           {props.otherButtons}
           <button type="button" onClick={props.onClose}>

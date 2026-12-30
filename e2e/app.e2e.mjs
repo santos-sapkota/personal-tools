@@ -222,6 +222,8 @@ async function exampleOnEveryScreen() {
     await page.emulateMedia({ colorScheme: size === 'small' ? 'dark' : 'light' });
     await goTo('Home');
     await check('home', size);
+    await button('Add entry').click();
+    await checkForm('add entry', size);
     await goTo('People');
     await check('people', size);
     await page.getByRole('link', { name: /^Mira Aunty/ }).click();
@@ -229,8 +231,14 @@ async function exampleOnEveryScreen() {
     await check('person', size);
     await goTo('Entries');
     await check('entries', size);
+    await button(/^Taxi/).first().click();
+    await checkForm('edit entry', size);
     await goTo('Settings');
     await check('settings', size);
+    await button(/^Clear the example data/).click();
+    await checkForm('clear', size);
+    await button(/^Monthly budgets/).click();
+    await checkForm('budgets', size);
     await goTo('Reports');
     for (const report of ['Month', 'Where it went', '6 months', 'Family', 'Trips']) {
       await button(report).click();
@@ -243,6 +251,28 @@ async function exampleOnEveryScreen() {
     const isTooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     if (isTooWide) problems.push(`${screen} is too wide on ${size}`);
     await picture(`${size} ${screen}`);
+  }
+  // Each button's text must fit inside it, on one line.
+  async function checkForm(name, size) {
+    const form = page.getByRole('dialog');
+    const last = form.getByRole('button', { name: 'Cancel' });
+    await last.scrollIntoViewIfNeeded();
+    const squeezed = await form.locator('button').evaluateAll((buttons) =>
+      buttons
+        .filter((button) => {
+          const text = document.createRange();
+          text.selectNodeContents(button);
+          const inner = text.getBoundingClientRect();
+          const outer = button.getBoundingClientRect();
+          const isCut = inner.left < outer.left || inner.right > outer.right;
+          return isCut || inner.height > 1.8 * parseFloat(getComputedStyle(button).fontSize);
+        })
+        .map((button) => button.textContent),
+    );
+    if (squeezed.length) problems.push(`${name} on ${size} squeezes: ${squeezed.join(', ')}`);
+    await page.screenshot({ path: `${OUTPUT}${size} form ${name}.png` });
+    await last.click();
+    await form.waitFor({ state: 'detached' });
   }
 }
 
