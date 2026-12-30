@@ -3,7 +3,7 @@ import { ACCOUNT_KIND_NAMES, CURRENCIES } from '../model/choices';
 import type { AccountKind } from '../model/types';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
-import { canSync, useSync } from '../state/SyncContext';
+import { canSync, useSync } from '../../../shared/sync/SyncContext';
 import { useChooseBackup } from '../state/useChooseBackup';
 import { exampleItems } from '../storage/exampleData';
 import { settingChanges } from '../storage/items';

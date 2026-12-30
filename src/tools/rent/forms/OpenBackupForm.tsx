@@ -7,7 +7,7 @@ import type { Backup } from '../storage/backup';
 import { toRentData } from '../storage/items';
 
 export function OpenBackupForm({ backup, onClose }: { backup: Backup; onClose: () => void }) {
-  const { data, replaceEverything } = useRent();
+  const { data, saved, replaceEverything } = useRent();
   const showToast = useToast();
   const contents = toRentData(backup.items.values());
 
@@ -16,7 +16,11 @@ export function OpenBackupForm({ backup, onClose }: { backup: Backup; onClose: (
     const now = Date.now();
     const undo = await replaceEverything({
       items: backup.items,
-      device: { startedAt: now, lastBackupAt: Math.max(now, newest) },
+      device: {
+        startedAt: now,
+        lastBackupAt: Math.max(now, newest),
+        syncEmail: saved.device.syncEmail,
+      },
     });
     onClose();
     location.hash = ADDRESS.month;

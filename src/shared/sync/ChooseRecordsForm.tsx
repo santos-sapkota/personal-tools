@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { FormDialog, FormError } from '../../../shared/components/FormDialog';
-import { formatDay, toDay } from '../../../shared/dates';
-import { useSync } from '../state/SyncContext';
-import type { Contents, Keep } from '../storage/sync';
+import { FormDialog, FormError } from '../components/FormDialog';
+import { formatDay, toDay } from '../dates';
+import { useSync } from './SyncContext';
+import type { Contents, Keep } from './driveSync';
 
 interface Props {
   device: Contents;
@@ -61,7 +61,7 @@ const Choice = ({ name, contents, isChosen, onChoose }: ChoiceProps) => (
     <span>
       <b>{name}</b>
       <small>
-        {contents.accounts} accounts and {contents.entries} entries,{' '}
+        {contents.summary},{' '}
         {contents.isExample
           ? 'example data'
           : `last changed ${formatDay(toDay(new Date(contents.changedAt)))}`}

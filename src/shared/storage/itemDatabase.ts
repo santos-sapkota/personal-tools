@@ -1,8 +1,9 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import { isNewer } from '../sync/merge';
 
 /**
  * One saved thing, such as a bill or a rate. Everything is saved as small separate items, so that
- * a later sync can merge two devices one by one and keep whichever changed last.
+ * a sync can merge two devices one by one and keep whichever changed last.
  */
 export interface Item<Value> {
   /** What kind of thing it is and its id: "bill:<id>". */
@@ -14,16 +15,27 @@ export interface Item<Value> {
 
 export type Change<Value> = Pick<Item<Value>, 'key' | 'value'>;
 
+/** Facts about this device that are never part of a backup. */
+export interface DeviceInfo {
+  startedAt?: number;
+  lastBackupAt?: number;
+  isExample?: boolean;
+  /** Names this set of records, so sync can tell whether another device has the same one. */
+  recordsId?: string;
+  lastSyncedAt?: number;
+  /** The Google account to sync with. */
+  syncEmail?: string;
+}
+
 /** What is saved, mirrored in memory. The screens read this and never touch the database. */
-export interface Saved<Value, Device> {
+export interface Saved<Value> {
   items: Map<string, Item<Value>>;
-  /** Facts about this device that are never part of a backup. */
-  device: Device;
+  device: DeviceInfo;
 }
 
 /** A tool's own database on this device. Nothing opens until it is first used. */
-export function createItemDatabase<Value, Device extends object>(name: string) {
-  type Contents = Saved<Value, Partial<Device>>;
+export function createItemDatabase<Value>(name: string) {
+  type Contents = Saved<Value>;
   let database: IDBPDatabase | null = null;
   let saved: Contents = { items: new Map(), device: {} };
   let latest = 0;
@@ -54,7 +66,7 @@ export function createItemDatabase<Value, Device extends object>(name: string) {
     if (!database) return saved;
     const [items, device] = await Promise.all([
       database.getAll('items') as Promise<Item<Value>[]>,
-      database.get('device', 'info') as Promise<Partial<Device> | undefined>,
+      database.get('device', 'info') as Promise<DeviceInfo | undefined>,
     ]);
     saved = { items: new Map(items.map((item) => [item.key, item])), device: device ?? {} };
     return saved;
@@ -89,11 +101,22 @@ export function createItemDatabase<Value, Device extends object>(name: string) {
   return {
     load,
 
-    save(changes: Change<Value>[], device: Partial<Device> = {}): Promise<Contents> {
+    save(changes: Change<Value>[], device: DeviceInfo = {}): Promise<Contents> {
       const changed = changes.map((change) => ({ ...change, changedAt: nextTime() }));
       const items = new Map(saved.items);
       for (const item of changed) items.set(item.key, item);
       return write({ items, device: { ...saved.device, ...device } }, changed, false);
+    },
+
+    /** Saves items from another device, skipping any that were changed here since. */
+    addNewer(items: Map<string, Item<Value>>, device: DeviceInfo): Promise<Contents> {
+      const newer = [...items.values()].filter((item) => {
+        const current = saved.items.get(item.key);
+        return !current || isNewer(item, current);
+      });
+      const all = new Map(saved.items);
+      for (const item of newer) all.set(item.key, item);
+      return write({ items: all, device: { ...saved.device, ...device } }, newer, false);
     },
 
     /** Swaps everything on this device for something else, such as a backup or nothing at all. */

@@ -30,6 +30,7 @@ try {
     offlineUse,
     syncTwoDevices,
     rentMonth,
+    rentSync,
     rentExample,
   };
   const chosen = process.argv[2] ? [parts[process.argv[2]]] : Object.values(parts);
@@ -515,6 +516,82 @@ async function rentMonth() {
   await submit('Open backup');
   assert.equal(await due(/^Top floor/), 'Rs 15,025');
   await app.context.close();
+}
+
+async function rentSync() {
+  const google = fakeGoogle(address);
+  const phone = await openApp(google, 'rent');
+  const computer = await openApp(google, 'rent');
+  const syncAgain = async (device) => {
+    await device.button(/^Sync/).click();
+    await device.button('Sync').waitFor();
+  };
+  const openTopFloor = async (device) => {
+    await device.goTo('Bills');
+    await device.page.getByRole('link', { name: /^Top floor/ }).click();
+  };
+  const enterReading = async (device, open, reading) => {
+    await device.button(open).click();
+    await device.field('Meter reading now').fill(reading);
+    await device.submit('Save bill');
+  };
+
+  // The phone starts the file. The computer, still empty, gets everything from it.
+  await phone.button('Add a floor').click();
+  await phone.form.getByLabel('Floor', { exact: true }).fill('Top floor');
+  await phone.fill({ 'Rent for a month': '10000', 'Meter reading when': '100' });
+  await phone.submit('Add floor');
+  await phone.goTo('Settings');
+  await phone.button(/^Sync with Google Drive/).click();
+  await phone.page.getByText('Last synced').waitFor();
+  assert.ok(phone.page.url().endsWith('#/rent/settings'));
+  await phone.picture('rent sync settings');
+  await computer.picture('rent sync setup');
+  await computer.button('Get them from Google Drive').click();
+  await computer.page.getByText('Now using the records from Google Drive').waitFor();
+
+  // A bill made on the phone reaches the computer, and its correction comes back
+  await openTopFloor(phone);
+  await enterReading(phone, 'Add reading', '150');
+  await phone.button('Sync, changes waiting').waitFor();
+  await syncAgain(phone);
+  await syncAgain(computer);
+  await openTopFloor(computer);
+  await computer.page.getByText('(150 - 100)').waitFor();
+  await enterReading(computer, 'Change reading or milk', '160');
+  await syncAgain(computer);
+  await syncAgain(phone);
+  await phone.page.getByText('(160 - 100)').waitFor();
+
+  // Opening a backup makes a separate set, so the person chooses
+  await computer.goTo('Settings');
+  await computer.button(/^Erase everything/).click();
+  await computer.submit('Erase everything');
+  await computer.button('Undo').click();
+  await computer.page.getByText('Rs 10,000').first().waitFor();
+  await computer.goTo('Settings');
+  await computer.button(/^Erase everything/).click();
+  await computer.submit('Erase everything');
+  await computer.button('Try it with example data').click();
+  await computer.goTo('Settings');
+  await computer.button(/^Sync with Google Drive/).click();
+  await computer.form.getByText('1 floor and 1 bill').waitFor();
+  await computer.form.getByLabel(/^Google Drive/).check();
+  await computer.submit('Keep these');
+  await openTopFloor(computer);
+  await computer.page.getByText('(160 - 100)').waitFor();
+
+  // Money manager keeps its own file in the same Drive
+  await phone.page.goto(`${address}#/money`);
+  await phone.button('Bank or debit card').click();
+  await phone.fill({ Name: 'My bank', 'Balance right now': '1000' });
+  await phone.submit('Save account');
+  await phone.goTo('Settings');
+  await phone.button(/^Sync with Google Drive/).click();
+  await phone.page.getByText('Last synced').waitFor();
+  assert.deepEqual(google.files.map((file) => file.tool).sort(), ['money-manager', 'rent-manager']);
+  await phone.context.close();
+  await computer.context.close();
 }
 
 async function rentExample() {

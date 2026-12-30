@@ -1,9 +1,11 @@
+import { countChangesSince } from '../../../shared/sync/merge';
+import { canSync, useSync } from '../../../shared/sync/SyncContext';
 import { Notice } from '../components/Notice';
 import { EraseForm } from '../forms/EraseForm';
 import { ADDRESS } from '../addresses';
 import { useOpenForm } from '../state/FormsContext';
 import { useRent } from '../state/RentContext';
-import { countUnsaved, useSaveBackup } from '../state/useBackups';
+import { useSaveBackup } from '../state/useBackups';
 import { database } from '../storage/database';
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -13,9 +15,12 @@ export function RentNotices() {
   const { data, saved } = useRent();
   const openForm = useOpenForm();
   const saveBackup = useSaveBackup();
-  const { isExample, lastBackupAt, startedAt } = saved.device;
-  const lastSafe = lastBackupAt ?? startedAt ?? Date.now();
-  const needsBackup = countUnsaved(saved) > 0 && Date.now() - lastSafe > ONE_WEEK;
+  const { sync, isSyncing } = useSync();
+  const { isExample, lastBackupAt, lastSyncedAt, startedAt } = saved.device;
+  const usesSync = canSync && lastSyncedAt !== undefined;
+  const lastCopyAt = Math.max(lastBackupAt ?? 0, lastSyncedAt ?? 0);
+  const lastSafe = lastCopyAt || (startedAt ?? Date.now());
+  const needsBackup = countChangesSince(saved, lastCopyAt) > 0 && Date.now() - lastSafe > ONE_WEEK;
 
   return (
     <>
@@ -35,8 +40,14 @@ export function RentNotices() {
         </Notice>
       )}
       {needsBackup && !isExample && (
-        <Notice text="Your latest changes are not in a backup yet.">
-          <button onClick={saveBackup}>Save a backup</button>
+        <Notice text={`Your latest changes are not ${usesSync ? 'synced' : 'in a backup'} yet.`}>
+          {usesSync ? (
+            <button disabled={isSyncing} onClick={() => void sync()}>
+              Sync now
+            </button>
+          ) : (
+            <button onClick={saveBackup}>Save a backup</button>
+          )}
         </Notice>
       )}
     </>

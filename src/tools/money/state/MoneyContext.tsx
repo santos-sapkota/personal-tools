@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 import { formatMoney } from '../../../shared/numbers';
+import { SyncProvider } from '../../../shared/sync/SyncContext';
 import type { Account, MoneyData } from '../model/types';
 import { summarise, type Summary } from '../rules/summary';
 import * as database from '../storage/database';
 import type { DeviceInfo, Saved } from '../storage/database';
 import { toMoneyData, type Change } from '../storage/items';
+import { moneySync } from '../storage/sync';
 import { guessCurrency } from './guessCurrency';
 
 interface Money {
@@ -71,7 +73,15 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     () => saved && buildMoney(saved, { save, replaceEverything, reload }),
     [saved, save, replaceEverything, reload],
   );
-  return money && <MoneyContext value={money}>{children}</MoneyContext>;
+  return (
+    money && (
+      <MoneyContext value={money}>
+        <SyncProvider tool={moneySync} saved={money.saved} reload={reload}>
+          {children}
+        </SyncProvider>
+      </MoneyContext>
+    )
+  );
 }
 
 function buildMoney(

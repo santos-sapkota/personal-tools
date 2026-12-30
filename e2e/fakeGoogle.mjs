@@ -90,7 +90,11 @@ export function fakeGoogle(appAddress) {
       .split(`--${edge}`)
       .slice(1, 3)
       .map((part) => part.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim());
-    const file = { id: 'file-1', tool: JSON.parse(details).appProperties.tool, text };
+    const file = {
+      id: `file-${google.files.length + 1}`,
+      tool: JSON.parse(details).appProperties.tool,
+      text,
+    };
     google.files.push(file);
     return reply(200, { id: file.id });
   }

@@ -5,9 +5,9 @@ import { giveFile } from '../../../shared/files';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
 import { useChooseBackup } from '../state/useChooseBackup';
-import { canSync, useSync } from '../state/SyncContext';
-import { countChangesSince, useSaveBackup } from '../state/useSaveBackup';
-import type { Saved } from '../storage/database';
+import { countChangesSince } from '../../../shared/sync/merge';
+import { canSync, describeSync, useSync } from '../../../shared/sync/SyncContext';
+import { useSaveBackup } from '../state/useSaveBackup';
 import { toCsv } from '../storage/csv';
 
 export function SettingsScreen() {
@@ -17,8 +17,7 @@ export function SettingsScreen() {
   const openForm = useOpenForm();
   const saveBackup = useSaveBackup();
   const chooseBackup = useChooseBackup();
-  const { sync } = useSync();
-  const syncStatus = useSyncStatus();
+  const sync = useSync();
   const backupStatus = useBackupStatus();
   const exportCsv = () => giveFile(`money-entries-${today()}.csv`, toCsv(data), 'text/csv');
 
@@ -44,7 +43,11 @@ export function SettingsScreen() {
 
       <h2 className="section-title">Your records</h2>
       {canSync && (
-        <ButtonRow title="Sync with Google Drive" note={syncStatus} onClick={() => void sync()} />
+        <ButtonRow
+          title="Sync with Google Drive"
+          note={describeSync(sync)}
+          onClick={() => void sync.sync()}
+        />
       )}
       <ButtonRow title="Save a backup" note={backupStatus} onClick={saveBackup} />
       <ButtonRow
@@ -75,20 +78,7 @@ function useBackupStatus(): string {
   const { saved } = useMoney();
   const { lastBackupAt } = saved.device;
   if (!lastBackupAt) return 'Not saved yet. Keep the file somewhere safe, such as your Drive.';
-  return `Last saved ${formatDay(toDay(new Date(lastBackupAt)))}${changesSince(saved, lastBackupAt)}`;
-}
-
-function useSyncStatus(): string {
-  const { saved } = useMoney();
-  const { isSyncing } = useSync();
-  const { lastSyncedAt, syncEmail } = saved.device;
-  if (isSyncing) return 'Syncing…';
-  if (!lastSyncedAt) return 'Keeps your phone and computer the same';
-  const day = formatDay(toDay(new Date(lastSyncedAt)));
-  return `Last synced ${day} as ${syncEmail}${changesSince(saved, lastSyncedAt)}`;
-}
-
-function changesSince(saved: Saved, time: number): string {
-  const count = countChangesSince(saved, time);
-  return count ? `, ${count} ${count === 1 ? 'change' : 'changes'} since` : '';
+  const count = countChangesSince(saved, lastBackupAt);
+  const changes = count ? `, ${count} ${count === 1 ? 'change' : 'changes'} since` : '';
+  return `Last saved ${formatDay(toDay(new Date(lastBackupAt)))}${changes}`;
 }

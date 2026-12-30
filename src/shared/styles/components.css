@@ -383,3 +383,35 @@ dialog details[open] .field {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* SyncButton: turns while syncing, with a dot when changes are waiting */
+.sync-button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sync-button i {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 1px solid var(--background);
+}
+.is-syncing svg {
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-syncing svg {
+    animation: none;
+    opacity: 0.4;
+  }
+}

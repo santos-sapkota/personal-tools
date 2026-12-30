@@ -1,5 +1,6 @@
 import { TopBar } from '../../shared/components/TopBar';
 import { thisNepaliMonth } from '../../shared/nepaliDates';
+import { SyncButton } from '../../shared/sync/SyncButton';
 import { ADDRESS } from './addresses';
 import './rent.css';
 import { BillScreen } from './screens/BillScreen';
@@ -29,7 +30,9 @@ export function RentTool({ place }: { place: string[] }) {
           tabs={TABS}
           settingsAddress={ADDRESS.settings}
           current={current}
-        />
+        >
+          <SyncButton />
+        </TopBar>
         <CurrentScreen place={place} />
       </FormsProvider>
     </RentProvider>

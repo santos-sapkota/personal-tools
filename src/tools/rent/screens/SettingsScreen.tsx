@@ -1,10 +1,12 @@
 import { ButtonRow } from '../../../shared/components/Rows';
 import { Screen } from '../../../shared/components/Screen';
 import { formatDay, toDay } from '../../../shared/dates';
+import { countChangesSince } from '../../../shared/sync/merge';
+import { canSync, describeSync, useSync } from '../../../shared/sync/SyncContext';
 import { EraseForm } from '../forms/EraseForm';
 import { useOpenForm } from '../state/FormsContext';
 import { useRent } from '../state/RentContext';
-import { countUnsaved, useChooseBackup, useSaveBackup } from '../state/useBackups';
+import { useChooseBackup, useSaveBackup } from '../state/useBackups';
 
 export function SettingsScreen() {
   const { saved } = useRent();
@@ -12,10 +14,18 @@ export function SettingsScreen() {
   const openForm = useOpenForm();
   const saveBackup = useSaveBackup();
   const chooseBackup = useChooseBackup();
-  const unsaved = countUnsaved(saved);
+  const unsaved = countChangesSince(saved, lastBackupAt);
+  const sync = useSync();
 
   return (
     <Screen title="Settings">
+      {canSync && (
+        <ButtonRow
+          title="Sync with Google Drive"
+          note={describeSync(sync)}
+          onClick={() => void sync.sync()}
+        />
+      )}
       <ButtonRow
         title="Save a backup"
         note={
@@ -38,8 +48,9 @@ export function SettingsScreen() {
         onClick={() => openForm((onClose) => <EraseForm onClose={onClose} />)}
       />
       <p className="soft small settings-note">
-        Rent records are kept only on this device and never sent anywhere. They don’t sync with
-        Google Drive yet, so use one device, or move them with a backup.
+        {canSync
+          ? 'Your records are kept on this device. Syncing also keeps a copy in your own Google Drive, and they are sent nowhere else.'
+          : 'Your records are kept only on this device and never sent anywhere.'}
       </p>
     </Screen>
   );

@@ -80,16 +80,17 @@ A backup file is `{ app, version, savedAt, items }`. `storage/firstVersion.ts` c
 
 ## Sync with Google Drive
 
-Tapping Sync signs in with Google, reads `Money manager sync.json` from Drive, merges it with this device, and saves the result in both places. There is no server.
+Tapping Sync signs in with Google, reads the tool's own file from Drive, such as `Money manager sync.json` or `Rent manager sync.json`, merges it with this device, and saves the result in both places. There is no server.
 
 | File                              | Job                                                              |
 | --------------------------------- | ---------------------------------------------------------------- |
 | `shared/google/signIn.ts`         | Goes to Google's sign-in page and back                           |
 | `shared/google/drive.ts`          | Finds, reads and writes one file in Drive                        |
 | `shared/google/clientId.ts`       | Tells Google which app is asking. Sync is hidden while it's empty |
-| `tools/money/storage/merge.ts`    | Joins the items of two devices                                   |
-| `tools/money/storage/sync.ts`     | The steps of a sync, and when to ask which records to keep       |
-| `tools/money/state/SyncContext.tsx` | Runs a sync and tells the person what happened                 |
+| `shared/sync/driveSync.ts`        | The steps of a sync, and when to ask which records to keep       |
+| `shared/sync/merge.ts`            | Joins the items of two devices                                   |
+| `shared/sync/SyncContext.tsx`     | Runs a sync and tells the person what happened                   |
+| `tools/<tool>/storage/sync.ts`    | The tool's file name, and how its records are read and joined    |
 
 The app may only open files it made itself (`drive.file`), never the rest of the Drive.
 
