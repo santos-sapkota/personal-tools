@@ -14,9 +14,9 @@ import { FormsProvider } from './state/FormsContext';
 import { RentProvider, useRent } from './state/RentContext';
 
 const TABS = [
-  [ADDRESS.month, 'Bills'],
-  [ADDRESS.floors, 'Floors'],
-  [ADDRESS.rates, 'Rates'],
+  [ADDRESS.month, 'Bills', 'document'],
+  [ADDRESS.floors, 'Floors', 'layers'],
+  [ADDRESS.rates, 'Rates', 'tag'],
 ] as const;
 
 export function RentTool({ place }: { place: string[] }) {

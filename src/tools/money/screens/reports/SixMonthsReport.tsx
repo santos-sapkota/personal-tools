@@ -20,7 +20,7 @@ export function SixMonthsReport({ lastMonth, onOpenMonth }: Props) {
 
   return (
     <>
-      <p className="soft">Income in grey, spending in pink.</p>
+      <p className="soft">Income in grey, spending in pink. Tap a month to open it.</p>
       <div className="month-chart">
         {months.map(({ month, income, spent }) => (
           <button
@@ -36,30 +36,33 @@ export function SixMonthsReport({ lastMonth, onOpenMonth }: Props) {
           </button>
         ))}
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Month</th>
-            <th>Income</th>
-            <th>Spent</th>
-            <th>Given</th>
-            <th>Kept</th>
-          </tr>
-        </thead>
-        <tbody>
-          {months.toReversed().map(({ month, income, spent, given, kept }) => (
-            <tr key={month}>
-              <td>
-                {formatShortMonth(month)} {month.slice(0, 4)}
-              </td>
-              <td>{plain(income)}</td>
-              <td>{plain(spent)}</td>
-              <td>{plain(given)}</td>
-              <td>{plain(kept)}</td>
+      <details>
+        <summary className="soft">See the amounts</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Income</th>
+              <th>Spent</th>
+              <th>Given</th>
+              <th>Kept</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {months.toReversed().map(({ month, income, spent, given, kept }) => (
+              <tr key={month}>
+                <td>
+                  {formatShortMonth(month)} {month.slice(0, 4)}
+                </td>
+                <td>{plain(income)}</td>
+                <td>{plain(spent)}</td>
+                <td>{plain(given)}</td>
+                <td>{plain(kept)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </>
   );
 }

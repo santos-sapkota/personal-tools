@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface SegmentsProps<Value extends string> {
   label: string;
   options: [value: Value, name: string][];
@@ -42,3 +44,40 @@ export const Stepper = ({ label, unit, onStep }: StepperProps) => (
     </button>
   </div>
 );
+
+interface ChipsProps {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+  /** How many show before "More". */
+  shownAtFirst: number;
+}
+
+/** Choices to tap, for when a list would hide them. Put the likeliest first. */
+export function Chips({ label, options, value, onChange, shownAtFirst }: ChipsProps) {
+  const [showsAll, setShowsAll] = useState(options.length <= shownAtFirst + 1);
+  const shown = options.filter((name, index) => showsAll || index < shownAtFirst || name === value);
+  return (
+    <div className="field" role="group" aria-label={label}>
+      {label}
+      <div className="chips">
+        {shown.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === value}
+            onClick={() => onChange(name)}
+          >
+            {name}
+          </button>
+        ))}
+        {!showsAll && (
+          <button type="button" className="link" onClick={() => setShowsAll(true)}>
+            More…
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

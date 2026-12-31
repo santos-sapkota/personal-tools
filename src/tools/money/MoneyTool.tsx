@@ -32,7 +32,7 @@ function CurrentScreen({ place: [screen, detail] }: { place: string[] }) {
     case 'entries':
       return <EntriesScreen key={detail} accountId={detail} />;
     case 'reports':
-      return <ReportsScreen />;
+      return <ReportsScreen report={detail} />;
     case 'settings':
       return <SettingsScreen />;
     case 'add':

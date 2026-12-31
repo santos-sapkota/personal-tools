@@ -10,35 +10,23 @@
 .totals > div {
   flex: 1;
 }
-.totals-pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 40px;
-  margin-bottom: 12px;
-}
-.totals-pair b {
+.totals b {
   display: block;
-  font-size: clamp(28px, 7.4vw, 40px);
+  margin: 4px 0 8px;
+  font-size: clamp(34px, 9.6vw, 46px);
   white-space: nowrap;
 }
-.really-yours b {
-  color: var(--accent);
+.add-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0 6px;
 }
-.breakdown {
-  margin-top: 16px;
-  border-block: 1px solid var(--line);
-}
-.breakdown summary {
-  padding: 10px 0;
-  color: var(--text-soft);
-}
-.breakdown[open] {
-  padding-bottom: 12px;
-}
-.add-entry {
-  width: 100%;
-  min-height: 50px;
-  margin-top: 20px;
+.add-buttons button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 4px;
 }
 .setup-intro {
   margin: 8px 0 18px;
@@ -92,6 +80,16 @@
 }
 
 /* People */
+.group-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 30px;
+}
+.screen-title + section .group-heading {
+  margin-top: 0;
+}
 .balance-buttons {
   padding: 10px 0 18px;
 }
@@ -113,8 +111,11 @@
 }
 
 /* Reports */
-.report {
-  margin-top: 22px;
+.month-sum {
+  margin: 10px 0;
+}
+.month-sum ~ .field {
+  margin-top: 10px;
 }
 .report-summary {
   text-align: center;
@@ -185,9 +186,5 @@
 @media (max-width: 640px) {
   .piggy-bank {
     width: 112px;
-  }
-  .totals-pair {
-    display: grid;
-    gap: 12px;
   }
 }

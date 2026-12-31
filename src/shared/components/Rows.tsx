@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
 
 interface RowText {
+  icon?: IconName;
   title: string;
   note?: string;
   value?: string;
   valueNote?: string;
 }
 
-function RowContent({ title, note, value, valueNote }: RowText) {
+function RowContent({ icon, title, note, value, valueNote }: RowText) {
   return (
     <>
+      {icon && <Icon name={icon} />}
       <span className="row-text">
         {title}
         {note && <small>{note}</small>}

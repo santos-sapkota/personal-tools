@@ -32,7 +32,7 @@ export function AccountRow({ account }: { account: Account }) {
             <button onClick={() => openForm({ form: 'dollarRate' })}>Dollar rate</button>
           </>
         )}
-        <button onClick={() => (location.hash = accountEntriesAddress(id))}>See entries</button>
+        <button onClick={() => (location.hash = accountEntriesAddress(id))}>See history</button>
         <button onClick={() => openForm({ form: 'account', account })}>Edit</button>
       </div>
     </OpeningRow>
@@ -70,7 +70,7 @@ function AccountNotes({ account, balance }: { account: Account; balance: number 
     );
   }
   if (kind === 'shares') {
-    return <p>Counted at the price you paid, and kept out of “In accounts”.</p>;
+    return <p>Counted at the price you paid, and kept out of “In your accounts”.</p>;
   }
   return null;
 }
