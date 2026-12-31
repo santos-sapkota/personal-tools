@@ -4,7 +4,7 @@ import { thisNepaliMonth } from '../../../shared/nepaliDates';
 import { floorAddress } from '../addresses';
 import { rupees } from '../components/rupees';
 import { MoveInForm } from '../forms/MoveInForm';
-import { rateIn } from '../rules/bills';
+import { rentIn } from '../rules/prices';
 import { newestTenant } from '../rules/tenants';
 import { useOpenForm } from '../state/FormsContext';
 import { useRent } from '../state/RentContext';
@@ -22,7 +22,7 @@ export function FloorsScreen() {
             href={floorAddress(floor.id)}
             title={floor.name}
             note={tenant?.name}
-            value={tenant && rupees(rateIn(data, 'rent', thisNepaliMonth(), tenant.id))}
+            value={tenant && rupees(rentIn(data, tenant, thisNepaliMonth()))}
           />
         );
       })}

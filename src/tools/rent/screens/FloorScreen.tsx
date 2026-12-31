@@ -1,12 +1,13 @@
 import { LinkRow } from '../../../shared/components/Rows';
 import { Screen } from '../../../shared/components/Screen';
-import { formatNepaliMonth, nepaliMonthName } from '../../../shared/nepaliDates';
+import { formatNepaliMonth } from '../../../shared/nepaliDates';
 import { ADDRESS, billAddress } from '../addresses';
 import { RateList } from '../components/RateList';
 import { rupees } from '../components/rupees';
 import { FloorForm } from '../forms/FloorForm';
 import { MoveInForm } from '../forms/MoveInForm';
-import type { Floor, Tenant } from '../model/types';
+import { RENT } from '../model/choices';
+import type { RentData, Tenant } from '../model/types';
 import { workOutBills } from '../rules/bills';
 import { statusOf } from '../rules/describe';
 import { useOpenForm } from '../state/FormsContext';
@@ -37,8 +38,8 @@ export function FloorScreen({ floorId }: { floorId: string }) {
       <a className="back-link bill-back" href={ADDRESS.floors}>
         ‹ Floors
       </a>
-      <p className="soft">{describe(floor, current)}</p>
-      <RateList kind="rent" tenantId={current.id} />
+      <p className="soft">{describe(data, current)}</p>
+      <RateList title="Rent" chargeId={RENT} tenantId={current.id} usualType="monthly" />
       {tenants.map((tenant) => (
         <TenantBills key={tenant.id} tenant={tenant} isCurrent={tenant === current} />
       ))}
@@ -65,7 +66,7 @@ function TenantBills({ tenant, isCurrent }: { tenant: Tenant; isCurrent: boolean
           key={worked.bill.id}
           href={billAddress(tenant.id, worked.bill.month)}
           title={formatNepaliMonth(worked.bill.month)}
-          note={`${worked.electricity.units} units`}
+          note={`${worked.meter.units} units`}
           value={rupees(worked.due)}
           valueNote={statusOf(worked)}
         />
@@ -75,15 +76,14 @@ function TenantBills({ tenant, isCurrent }: { tenant: Tenant; isCurrent: boolean
   );
 }
 
-function describe(floor: Floor, tenant: Tenant): string {
-  const solar = [...floor.solarMonths]
-    .sort((a, b) => a - b)
-    .map((month) => nepaliMonthName(`2083-${String(month).padStart(2, '0')}`));
+function describe(data: RentData, tenant: Tenant): string {
+  const paysFor = data.charges
+    .filter((charge) => tenant.chargeIds.includes(charge.id))
+    .map((charge) => charge.name);
   return [
     tenant.name,
     `Since ${formatNepaliMonth(tenant.firstMonth)}`,
-    tenant.takesMilk ? 'Takes milk' : 'No milk',
-    solar.length ? `Solar in ${solar.join(', ')}` : '',
+    paysFor.length ? `Pays for ${paysFor.join('; ')}` : '',
   ]
     .filter(Boolean)
     .join(' · ');

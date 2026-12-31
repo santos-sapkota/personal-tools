@@ -22,6 +22,13 @@ interface SyncFile<Value> {
   isExample?: boolean;
 }
 
+/** Thrown when a file comes from a newer version of the app than this one. */
+export class NewerFileError extends Error {
+  constructor() {
+    super('That was saved by a newer version of the app. Close this app fully and open it again.');
+  }
+}
+
 /** What sync needs to know about a tool. */
 export interface SyncedTool<Value> {
   /** Marks the tool's file in Drive. Never change it, or devices stop finding their file. */
@@ -121,7 +128,8 @@ export async function syncWithDrive<Value>(
 function readSyncFile<Value>(tool: SyncedTool<Value>, text: string): SyncFile<Value> {
   try {
     return tool.readFile(text);
-  } catch {
+  } catch (problem) {
+    if (problem instanceof NewerFileError) throw new DriveError(problem.message);
     throw new DriveError(
       `“${tool.fileName}” in your Drive is damaged, so nothing was changed. Delete it there and sync again.`,
     );

@@ -4,7 +4,8 @@ import { FormDialog } from '../../../shared/components/FormDialog';
 import { parseAmount } from '../../../shared/numbers';
 import { rupees } from '../components/rupees';
 import type { Tenant } from '../model/types';
-import { ratesIn, type WorkedBill } from '../rules/bills';
+import type { WorkedBill } from '../rules/bills';
+import { pricesIn } from '../rules/prices';
 import { useRent } from '../state/RentContext';
 import { billChange } from '../storage/items';
 import { readNumber } from './readNumber';
@@ -22,8 +23,8 @@ export function PaymentForm({ worked, tenant, onClose }: Props) {
 
   async function submit() {
     const received = readNumber(amount, 'Enter the amount you received.');
-    const paidRates = ratesIn(data, tenant, bill.month);
-    await save([billChange({ ...bill, received, paidRates })]);
+    const paidPrices = pricesIn(data, tenant, bill.month);
+    await save([billChange({ ...bill, received, paidPrices })]);
     onClose();
   }
 

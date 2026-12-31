@@ -431,7 +431,8 @@ async function rentMonth() {
   const due = async (row) =>
     page.getByRole('link', { name: row }).locator('.row-value b').innerText();
   const setRate = async (name, amount) => {
-    await button(new RegExp(`^${name}`)).click();
+    await page.locator('summary', { hasText: new RegExp(`^${name}`) }).click();
+    await button('Set the rate').click();
     await form.locator('input').first().fill(amount);
     await field('Starts from').selectOption('Baisakh');
     await submit('Save rate');
@@ -447,7 +448,7 @@ async function rentMonth() {
     await form.getByLabel('Floor', { exact: true }).fill(name);
     await fill({ 'Rent for a month': rent, 'First month': ['Baisakh'] });
     await field('Meter reading when').fill('100');
-    if (takesMilk) await field('Takes milk').check();
+    if (takesMilk) await field('Milk').check();
     await submit('Add floor');
   }
   await goTo('Rates');
@@ -491,6 +492,35 @@ async function rentMonth() {
   await submit('Save bill');
   await page.getByText('Advance - 75').waitFor();
   await page.getByText('जम्मा - 12,425').waitFor();
+
+  // Add an item, then switch how two of them are charged from this month on
+  await goTo('Rates');
+  await button('Add an item').click();
+  await form.getByLabel('Name', { exact: true }).fill('Internet');
+  await fill({ 'Name on the note': 'इन्टरनेट', 'Rupees a month': '700' });
+  await field('Ground floor').uncheck();
+  await submit('Add item');
+  await page.getByText('Fixed each month · Top floor').waitFor();
+  const switchType = async (name, type, label, amount) => {
+    await page.locator('summary', { hasText: new RegExp(`^${name}`) }).click();
+    await button('Add a new rate').click();
+    await fill({ 'How it’s charged': [type] });
+    await form.getByRole('textbox', { name: label }).first().fill(amount);
+    await submit('Save rate');
+    await page.locator('summary', { hasText: new RegExp(`^${name}`) }).click();
+  };
+  await switchType('Internet', 'For each one, by quantity', 'Rupees each', '30');
+  await goTo('Bills');
+  await button('Next month').click();
+  await page.getByRole('link', { name: /^Top floor/ }).click();
+  await button('Change this bill').click();
+  await field('Internet').fill('4');
+  await submit('Save bill');
+  await page.getByText('इन्टरनेट - (4 * 30) = 120').waitFor();
+  await page.getByText('जम्मा - 12,545').waitFor();
+  await goTo('Rates');
+  await switchType('Internet', 'Percent of electricity', 'Percent', '10');
+  await page.getByText('Percent of electricity · Top floor').waitFor();
 
   // A new tenant in the middle of the next month shares it with the old one
   await goTo('Floors');
@@ -558,7 +588,7 @@ async function rentSync() {
   await syncAgain(computer);
   await openTopFloor(computer);
   await computer.page.getByText('(150 - 100)').waitFor();
-  await enterReading(computer, 'Change reading or milk', '160');
+  await enterReading(computer, 'Change this bill', '160');
   await syncAgain(computer);
   await syncAgain(phone);
   await phone.page.getByText('(160 - 100)').waitFor();
@@ -635,6 +665,10 @@ async function rentExample() {
     await check(app, 'rent rates', size);
     await button('Add a new rate').click();
     await checkForm(app, 'rent rate', size);
+    await button('Edit item').click();
+    await checkForm(app, 'rent edit item', size);
+    await button('Add an item').click();
+    await checkForm(app, 'rent add item', size);
     await goTo('Settings');
     await check(app, 'rent settings', size);
     await page.getByRole('link', { name: /see all tools/ }).click();

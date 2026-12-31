@@ -26,7 +26,7 @@ export function unusualUnits(
   const earlier = workOutBills(data, tenant)
     .filter((worked) => worked.bill.month < month)
     .slice(-6)
-    .map((worked) => worked.electricity.units);
+    .map((worked) => worked.meter.units);
   if (!earlier.length) return null;
   const usual = Math.round(earlier.reduce((total, one) => total + one, 0) / earlier.length);
   return units > 30 && units > usual * 2.5 ? `Much more than the usual ${usual}. Check it.` : null;

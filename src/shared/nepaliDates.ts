@@ -81,3 +81,7 @@ export const formatNepaliMonth = (month: NepaliMonth) =>
   `${nepaliMonthName(month)} ${parts(month)[0]}`;
 
 export const thisNepaliMonth = (): NepaliMonth => toNepaliMonth(today());
+
+/** "Poush, Magh, Falgun", from month numbers. */
+export const nepaliMonthsText = (numbers: number[]) =>
+  numbers.map((number) => MONTH_NAMES[number - 1]).join(', ');

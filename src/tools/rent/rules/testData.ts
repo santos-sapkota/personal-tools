@@ -1,12 +1,13 @@
+import { STARTING_CHARGES } from '../model/choices';
 import type { Bill, RentData, Tenant } from '../model/types';
-import { billId, newRate } from '../storage/items';
+import { billId, newRate, newRent } from '../storage/items';
 
 /** Made-up numbers, so that tests stay easy to check by hand. */
 export const tenant: Tenant = {
   id: 'asha',
   floorId: 'top',
   name: 'Asha',
-  takesMilk: true,
+  chargeIds: ['extra', 'electricity', 'vat', 'solar', 'milk'],
   firstMonth: '2083-07',
   firstIsHalf: false,
   lastMonth: null,
@@ -20,25 +21,28 @@ export const bill = (month: string, reading: number, more: Partial<Bill> = {}): 
   tenantId: tenant.id,
   month,
   reading,
-  milkQuantity: 0,
-  milkAtNewPrice: null,
+  quantities: {},
+  atNewPrice: {},
   sharedAt: null,
   received: null,
-  paidRates: null,
+  paidPrices: null,
   ...more,
 });
 
 export const rentData = (bills: Bill[], more: Partial<RentData> = {}): RentData => ({
-  floors: [{ id: 'top', name: 'Top floor', solarMonths: [9, 10, 11], order: 1 }],
+  floors: [{ id: 'top', name: 'Top floor', order: 1 }],
   tenants: [tenant],
+  charges: STARTING_CHARGES.map((charge) =>
+    charge.id === 'solar' ? { ...charge, months: [9, 10, 11] } : charge,
+  ),
   rates: [
-    newRate('rent', '2083-07', 10_000, tenant.id),
-    newRate('extra', '2083-07', 500),
-    newRate('electricity', '2083-07', 10),
-    newRate('vat', '2083-07', 5),
-    newRate('vat', '2083-09', 0),
-    newRate('milk', '2083-07', 100),
-    newRate('solar', '2083-07', 200),
+    newRent(tenant.id, '2083-07', 10_000),
+    newRate('extra', 'monthly', '2083-07', 500),
+    newRate('electricity', 'unit', '2083-07', 10),
+    newRate('vat', 'percent', '2083-07', 5),
+    newRate('vat', 'percent', '2083-09', 0),
+    newRate('milk', 'quantity', '2083-07', 100),
+    newRate('solar', 'monthly', '2083-07', 200),
   ],
   bills,
   ...more,

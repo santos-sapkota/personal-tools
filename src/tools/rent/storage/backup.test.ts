@@ -1,12 +1,20 @@
 import { expect, it } from 'vitest';
 import { bill, rentData } from '../rules/testData';
 import { readBackup, writeBackup } from './backup';
-import { billChange, floorChange, rateChange, tenantChange, toRentData } from './items';
+import {
+  billChange,
+  chargeChange,
+  floorChange,
+  rateChange,
+  tenantChange,
+  toRentData,
+} from './items';
 
 const data = rentData([bill('2083-07', 150)]);
 const items = [
   ...data.floors.map(floorChange),
   ...data.tenants.map(tenantChange),
+  ...data.charges.map(chargeChange),
   ...data.rates.map(rateChange),
   ...data.bills.map(billChange),
 ].map((change, index) => ({ ...change, changedAt: index }));

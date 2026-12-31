@@ -6,8 +6,9 @@ import { useToast } from '../../../shared/components/Toast';
 import { daysInNepaliMonth, nepaliMonthName, type NepaliMonth } from '../../../shared/nepaliDates';
 import { parseAmount, round2 } from '../../../shared/numbers';
 import { rupees } from '../components/rupees';
-import type { Bill, Tenant } from '../model/types';
+import type { Bill, Charge, Tenant } from '../model/types';
 import { findWorkedBill, withBill } from '../rules/bills';
+import { needsReading, pricesIn } from '../rules/prices';
 import { readingsAround, unusualUnits } from '../rules/readings';
 import { useRent } from '../state/RentContext';
 import { billChange, billId, deletion } from '../storage/items';
@@ -19,19 +20,60 @@ interface Props {
   onClose: () => void;
 }
 
-/** The two things typed each month: the meter reading and the milk. */
+/** A quantity while it is being typed. */
+interface QuantityDraft {
+  quantity: string;
+  newQuantity: string;
+  newRate: string;
+}
+
+/** What is typed each month: the meter reading, and quantities such as milk. */
 export function BillForm({ tenant, month, onClose }: Props) {
   const { data, save } = useRent();
   const showToast = useToast();
   const saved = data.bills.find((bill) => bill.id === billId(tenant.id, month));
   const { before, after } = readingsAround(data, tenant, month);
+  const prices = pricesIn(data, tenant, month);
+  const hasMeter = needsReading(prices);
+  const counted = data.charges.filter((charge) =>
+    prices.charges.some((price) => price.chargeId === charge.id && price.type === 'quantity'),
+  );
 
   const [reading, setReading] = useState(String(saved?.reading ?? ''));
-  const [milk, setMilk] = useState(String(saved?.milkQuantity ?? daysInNepaliMonth(month)));
-  const [newMilk, setNewMilk] = useState(String(saved?.milkAtNewPrice?.quantity ?? ''));
-  const [newMilkRate, setNewMilkRate] = useState(String(saved?.milkAtNewPrice?.rate ?? ''));
+  const [drafts, setDrafts] = useState<Record<string, QuantityDraft>>(() =>
+    Object.fromEntries(counted.map((charge) => [charge.id, startDraft(charge, month, saved)])),
+  );
+  // A charge can also arrive from a sync while this is open, and then has no draft yet.
+  const draftOf = (charge: Charge) => drafts[charge.id] ?? startDraft(charge, month, saved);
+  const change = (charge: Charge, draft: Partial<QuantityDraft>) =>
+    setDrafts((all) => ({ ...all, [charge.id]: { ...draftOf(charge), ...draft } }));
 
   function readBill(): Bill {
+    const bill: Bill = {
+      id: billId(tenant.id, month),
+      tenantId: tenant.id,
+      month,
+      reading: hasMeter ? readReading() : (saved?.reading ?? before),
+      quantities: {},
+      atNewPrice: {},
+      sharedAt: null, // A changed bill has to be sent again.
+      received: null,
+      paidPrices: null,
+    };
+    for (const charge of counted) {
+      const { id, name } = charge;
+      const { quantity, newQuantity, newRate } = draftOf(charge);
+      bill.quantities[id] = readNumber(quantity, `Enter the quantity for ${name}, or 0 for none.`);
+      if (!newQuantity.trim() && !newRate.trim()) continue;
+      bill.atNewPrice[id] = {
+        quantity: readNumber(newQuantity, `Enter the quantity for ${name} at the new price.`),
+        rate: readNumber(newRate, `Enter the new price for ${name}.`),
+      };
+    }
+    return bill;
+  }
+
+  function readReading(): number {
     const newReading = readNumber(reading, 'Enter the meter reading.');
     if (newReading < before) {
       throw new FormError(`The reading can’t be lower than the last one, ${before}.`);
@@ -39,23 +81,7 @@ export function BillForm({ tenant, month, onClose }: Props) {
     if (after !== null && newReading > after) {
       throw new FormError(`The reading can’t be higher than the next month’s, ${after}.`);
     }
-    const hasNewPrice = tenant.takesMilk && (newMilk.trim() || newMilkRate.trim());
-    return {
-      id: billId(tenant.id, month),
-      tenantId: tenant.id,
-      month,
-      reading: newReading,
-      milkQuantity: tenant.takesMilk ? readNumber(milk, 'Enter the milk, or 0 for none.') : 0,
-      milkAtNewPrice: hasNewPrice
-        ? {
-            quantity: readNumber(newMilk, 'Enter the milk bought at the new price.'),
-            rate: readNumber(newMilkRate, 'Enter the new milk price.'),
-          }
-        : null,
-      sharedAt: null, // A changed bill has to be sent again.
-      received: null,
-      paidRates: null,
-    };
+    return newReading;
   }
 
   /** What the bill comes to so far, or null while something is still missing. */
@@ -100,34 +126,25 @@ export function BillForm({ tenant, month, onClose }: Props) {
         )
       }
     >
-      <AmountField
-        isMain
-        label="Meter reading now"
-        value={reading}
-        onChange={setReading}
-        hint={readingHint()}
-      />
-      {tenant.takesMilk && (
-        <>
-          <AmountField
-            label="Milk"
-            value={milk}
-            onChange={setMilk}
-            hint={`${nepaliMonthName(month)} has ${daysInNepaliMonth(month)} days. Take off days without milk.`}
-          />
-          <details open={saved?.milkAtNewPrice != null}>
-            <summary className="soft">The milk price changed this month</summary>
-            <SideBySide>
-              <AmountField label="Milk at new price" value={newMilk} onChange={setNewMilk} />
-              <AmountField label="New price" value={newMilkRate} onChange={setNewMilkRate} />
-            </SideBySide>
-            <p className="soft small">
-              Keep only the milk at the old price in the box above, and add the new price to Rates
-              from next month.
-            </p>
-          </details>
-        </>
+      {hasMeter && (
+        <AmountField
+          isMain
+          label="Meter reading now"
+          value={reading}
+          onChange={setReading}
+          hint={readingHint()}
+        />
       )}
+      {counted.map((charge) => (
+        <QuantityFields
+          key={charge.id}
+          charge={charge}
+          month={month}
+          draft={draftOf(charge)}
+          onChange={(draft) => change(charge, draft)}
+        />
+      ))}
+      {!hasMeter && !counted.length && <p>Nothing to type this month. Everything is fixed.</p>}
       {worked && <SumLine isTotal label="Total" value={rupees(worked.due)} />}
     </FormDialog>
   );
@@ -140,3 +157,54 @@ export function BillForm({ tenant, month, onClose }: Props) {
     return `Last reading ${before}, so ${units} units. ${warning ?? ''}`;
   }
 }
+
+function startDraft(charge: Charge, month: NepaliMonth, saved?: Bill): QuantityDraft {
+  const usual = charge.isDaily ? daysInNepaliMonth(month) : '';
+  const atNewPrice = saved?.atNewPrice[charge.id];
+  return {
+    quantity: String(saved?.quantities[charge.id] ?? usual),
+    newQuantity: String(atNewPrice?.quantity ?? ''),
+    newRate: String(atNewPrice?.rate ?? ''),
+  };
+}
+
+interface QuantityFieldsProps {
+  charge: Charge;
+  month: NepaliMonth;
+  draft: QuantityDraft;
+  onChange: (draft: Partial<QuantityDraft>) => void;
+}
+
+const QuantityFields = ({ charge, month, draft, onChange }: QuantityFieldsProps) => (
+  <>
+    <AmountField
+      label={charge.name}
+      value={draft.quantity}
+      onChange={(quantity) => onChange({ quantity })}
+      hint={
+        charge.isDaily
+          ? `${nepaliMonthName(month)} has ${daysInNepaliMonth(month)} days. Take off days without any.`
+          : 'How many this month.'
+      }
+    />
+    <details open={draft.newQuantity !== '' || undefined}>
+      <summary className="soft">The {charge.name.toLowerCase()} price changed this month</summary>
+      <SideBySide>
+        <AmountField
+          label="Quantity at new price"
+          value={draft.newQuantity}
+          onChange={(newQuantity) => onChange({ newQuantity })}
+        />
+        <AmountField
+          label="New price"
+          value={draft.newRate}
+          onChange={(newRate) => onChange({ newRate })}
+        />
+      </SideBySide>
+      <p className="soft small">
+        Keep only the quantity at the old price in the box above, and add the new price to Rates
+        from next month.
+      </p>
+    </details>
+  </>
+);

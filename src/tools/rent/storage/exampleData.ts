@@ -4,13 +4,17 @@ import {
   thisNepaliMonth,
   type NepaliMonth,
 } from '../../../shared/nepaliDates';
+import { STARTING_CHARGES, STARTING_TYPES } from '../model/choices';
 import type { Bill, Floor, Tenant } from '../model/types';
-import { findWorkedBill, ratesIn } from '../rules/bills';
+import { findWorkedBill } from '../rules/bills';
+import { pricesIn } from '../rules/prices';
 import {
   billChange,
   billId,
+  chargeChange,
   floorChange,
   newRate,
+  newRent,
   rateChange,
   tenantChange,
   toRentData,
@@ -31,14 +35,17 @@ export function exampleItems(): Map<string, RentItem> {
   const floors = people.map(({ floor }, i): Floor => ({
     id: `floor-${i}`,
     name: floor,
-    solarMonths: i === 2 ? [9, 10, 11] : [],
     order: i,
   }));
   const tenants = people.map(({ name, takesMilk }, i): Tenant => ({
     id: `tenant-${i}`,
     floorId: `floor-${i}`,
     name,
-    takesMilk,
+    chargeIds: [
+      ...['extra', 'electricity', 'vat'],
+      ...(takesMilk ? ['milk'] : []),
+      ...(i === 2 ? ['solar'] : []),
+    ],
     firstMonth: first,
     firstIsHalf: false,
     lastMonth: null,
@@ -49,14 +56,17 @@ export function exampleItems(): Map<string, RentItem> {
   const changes: RentChange[] = [
     ...floors.map(floorChange),
     ...tenants.map(tenantChange),
+    ...STARTING_CHARGES.map((charge) =>
+      chargeChange(charge.id === 'solar' ? { ...charge, months: [9, 10, 11] } : charge),
+    ),
     ...[
-      ...people.map(({ rent }, i) => newRate('rent', first, rent, `tenant-${i}`)),
-      newRate('extra', first, 800),
-      newRate('electricity', first, 12),
-      newRate('vat', first, 5),
-      newRate('vat', thisNepaliMonth(), 1),
-      newRate('milk', first, 100),
-      newRate('solar', first, 250),
+      ...people.map(({ rent }, i) => newRent(`tenant-${i}`, first, rent)),
+      startingRate('extra', first, 800),
+      startingRate('electricity', first, 12),
+      startingRate('vat', first, 5),
+      startingRate('vat', thisNepaliMonth(), 1),
+      startingRate('milk', first, 100),
+      startingRate('solar', first, 250),
     ].map(rateChange),
   ];
 
@@ -72,23 +82,26 @@ export function exampleItems(): Map<string, RentItem> {
   return toItems(changes);
 }
 
+const startingRate = (chargeId: string, from: NepaliMonth, amount: number) =>
+  newRate(chargeId, STARTING_TYPES[chargeId], from, amount);
+
 const exampleBill = (tenant: Tenant, month: NepaliMonth, reading: number): Bill => ({
   id: billId(tenant.id, month),
   tenantId: tenant.id,
   month,
   reading,
-  milkQuantity: tenant.takesMilk ? daysInNepaliMonth(month) : 0,
-  milkAtNewPrice: null,
+  quantities: tenant.chargeIds.includes('milk') ? { milk: daysInNepaliMonth(month) } : {},
+  atNewPrice: {},
   sharedAt: Date.now(),
   received: null,
-  paidRates: null,
+  paidPrices: null,
 });
 
 /** The same bill, paid in full, going by everything added so far. */
 function paid(bill: Bill, tenant: Tenant, soFar: RentChange[]): Bill {
   const data = toRentData(toItems([...soFar, billChange(bill)]).values());
   const { due } = findWorkedBill(data, tenant, bill.month)!;
-  return { ...bill, received: due, paidRates: ratesIn(data, tenant, bill.month) };
+  return { ...bill, received: due, paidPrices: pricesIn(data, tenant, bill.month) };
 }
 
 const toItems = (changes: RentChange[]): Map<string, RentItem> =>
