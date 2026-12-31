@@ -31,7 +31,7 @@ export function PersonScreen({ person }: { person: string }) {
         <h1>{person}</h1>
         <button onClick={() => openForm({ form: 'rename', person })}>Rename</button>
       </div>
-      {open.length === 0 && <p className="soft">Nothing open.</p>}
+      {open.length === 0 && <p className="soft">All settled.</p>}
       {open.map((balance) => (
         <OpenBalance key={balance.topic + balance.currency} balance={balance} />
       ))}
@@ -67,7 +67,7 @@ function OpenBalance({ balance }: { balance: PersonBalance }) {
     try {
       await save([entryChange(closing)]);
       showToast({
-        message: 'Closed. No account changed.',
+        message: 'Settled. No account changed.',
         action: {
           label: 'Undo',
           run: () => void save([{ key: entryKey(closing.id), value: null }]),
@@ -78,7 +78,8 @@ function OpenBalance({ balance }: { balance: PersonBalance }) {
     }
   }
 
-  const status = isHolding ? 'You’re holding this' : amount > 0 ? 'Owes you' : 'You owe';
+  const status = isHolding ? 'You’re keeping this' : amount > 0 ? 'They owe you' : 'You owe them';
+  const paid = isHolding ? 'I passed it on' : amount > 0 ? 'They paid me' : 'I paid them';
   return (
     <>
       <Row title={topic} note={status} value={money(Math.abs(amount), currency)} />
@@ -86,10 +87,10 @@ function OpenBalance({ balance }: { balance: PersonBalance }) {
         <button
           onClick={() => openForm({ form: 'entry', draft: settleDraft(data, summary, balance) })}
         >
-          {isHolding ? 'Pass on' : 'Settle'}
+          {paid}
         </button>
         <button className="link" onClick={closeWithoutPaying}>
-          Close without paying
+          Settle without paying
         </button>
       </div>
     </>
@@ -116,7 +117,7 @@ function History({ person }: { person: string }) {
     const isHeld = summary.personBalances.some(
       (balance) => balance.person === person && balance.topic === topic && balance.isHeld,
     );
-    const status = balanceAfter > 0 ? 'owes you' : isHeld ? 'you hold' : 'you owe';
+    const status = balanceAfter > 0 ? 'owes you' : isHeld ? 'you keep' : 'you owe';
     return `${status} ${money(Math.abs(balanceAfter), currency)}`;
   };
 

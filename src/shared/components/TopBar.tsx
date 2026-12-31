@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
 
 interface Props {
   /** The tool's name. It leads back to the list of tools. */
   name: string;
-  tabs: readonly (readonly [address: string, name: string])[];
+  tabs: readonly (readonly [address: string, name: string, icon: IconName])[];
   settingsAddress: string;
   /** The address of the tab or settings screen that is showing. */
   current: string;
@@ -21,8 +22,9 @@ export function TopBar({ name, tabs, settingsAddress, current, children }: Props
           <span aria-hidden="true">‹</span> {name}
         </a>
         <nav className="tabs" aria-label="Sections">
-          {tabs.map(([address, tab]) => (
+          {tabs.map(([address, tab, icon]) => (
             <a key={address} href={address} aria-current={markCurrent(address)}>
+              <Icon name={icon} />
               {tab}
             </a>
           ))}
@@ -35,29 +37,10 @@ export function TopBar({ name, tabs, settingsAddress, current, children }: Props
             aria-label="Settings"
             aria-current={markCurrent(settingsAddress)}
           >
-            <Icon>
-              <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
-              <circle cx="16" cy="7" r="3" />
-              <circle cx="8" cy="17" r="3" />
-            </Icon>
+            <Icon name="settings" />
           </a>
         </div>
       </div>
     </header>
   );
 }
-
-export const Icon = ({ children }: { children: ReactNode }) => (
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    {children}
-  </svg>
-);

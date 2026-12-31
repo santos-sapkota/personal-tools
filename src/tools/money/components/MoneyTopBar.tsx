@@ -3,10 +3,10 @@ import { SyncButton } from '../../../shared/sync/SyncButton';
 import { ADDRESS } from '../addresses';
 
 const TABS = [
-  [ADDRESS.home, 'Home'],
-  [ADDRESS.people, 'People'],
-  [ADDRESS.entries, 'Entries'],
-  [ADDRESS.reports, 'Reports'],
+  [ADDRESS.home, 'Home', 'home'],
+  [ADDRESS.people, 'People', 'people'],
+  [ADDRESS.entries, 'History', 'history'],
+  [ADDRESS.reports, 'Reports', 'chart'],
 ] as const;
 
 export const MoneyTopBar = ({ current }: { current: string }) => (

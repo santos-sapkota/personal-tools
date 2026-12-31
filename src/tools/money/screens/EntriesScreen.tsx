@@ -45,7 +45,7 @@ export function EntriesScreen({ accountId: firstAccountId = '' }: { accountId?: 
 
   return (
     <Screen
-      title="Entries"
+      title="History"
       action={
         <button disabled={!data.accounts.length} onClick={() => openForm({ form: 'entry' })}>
           Add

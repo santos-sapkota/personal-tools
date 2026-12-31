@@ -52,10 +52,7 @@ export function WhereItWentReport({ month, onMonthChange }: Props) {
       ) : (
         <>
           <p className="headline">{headline(result, wholeMoney)}</p>
-          <p className="soft small">
-            Pink bars are money that went into accounts, savings, shares, loans or debts, not spent.{' '}
-            {notFromIncome(result, wholeMoney)}Tap a line to see what’s inside.
-          </p>
+          <p className="soft small">Tap a line to see what’s inside.</p>
           <h2 className="section-title">Came in: {wholeMoney(result.total)}</h2>
           {result.cameIn.map((flow) => (
             <FlowLine key={flow.name} flow={flow} total={result.total} />
@@ -64,6 +61,13 @@ export function WhereItWentReport({ month, onMonthChange }: Props) {
           {result.wentTo.map((flow) => (
             <FlowLine key={flow.name} flow={flow} total={result.total} showPercent />
           ))}
+          <details>
+            <summary className="soft small">What do the pink bars mean?</summary>
+            <p className="soft small">
+              Money you still have or used to clear a debt: it went into accounts, savings, shares
+              or loans. {notFromIncome(result, wholeMoney)}
+            </p>
+          </details>
         </>
       )}
     </>

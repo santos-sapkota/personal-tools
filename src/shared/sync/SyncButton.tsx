@@ -1,4 +1,4 @@
-import { Icon } from '../components/TopBar';
+import { Icon } from '../components/Icon';
 import { canSync, useSync } from './SyncContext';
 
 /** Shown once the person has synced. A dot means there are changes to sync. */
@@ -15,14 +15,8 @@ export function SyncButton() {
       disabled={isSyncing}
       onClick={() => void sync()}
     >
-      <SyncIcon />
+      <Icon name="sync" />
       {hasChanges && !isSyncing && <i />}
     </button>
   );
 }
-
-const SyncIcon = () => (
-  <Icon>
-    <path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15M20 20v-5h-5" />
-  </Icon>
-);

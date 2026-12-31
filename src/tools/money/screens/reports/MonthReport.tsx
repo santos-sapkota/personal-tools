@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Stepper } from '../../../../shared/components/Choosers';
 import { SelectField } from '../../../../shared/components/Fields';
-import { Bar } from '../../../../shared/components/Figures';
+import { Bar, SumLine } from '../../../../shared/components/Figures';
 import { addMonths, formatMonth } from '../../../../shared/dates';
 import { whoChoices } from '../../forms/entry/draft';
 import { spendingByCategory } from '../../rules/reports';
@@ -23,7 +23,6 @@ export function MonthReport({ month, onMonthChange }: Props) {
   const [person, setPerson] = useState('');
 
   const totals = summary.months.get(month) ?? emptyMonth();
-  const given = totals.given ? `${wholeMoney(totals.given)} given, ` : '';
 
   const spending = spendingByCategory(data, month, person || null);
   // Budgets are for everyone together, so they don't apply to one person's spending.
@@ -53,12 +52,15 @@ export function MonthReport({ month, onMonthChange }: Props) {
         unit="month"
         onStep={(step) => onMonthChange(addMonths(month, step))}
       />
-      <p className="soft report-summary">
-        {wholeMoney(totals.income)} in, {wholeMoney(totals.spent)} spent, {given}
-        {wholeMoney(totals.kept)} kept
-      </p>
+      <div className="month-sum">
+        <SumLine label="Came in" value={wholeMoney(totals.income)} />
+        <SumLine label="Spent" value={wholeMoney(-totals.spent)} />
+        {totals.given > 0 && <SumLine label="Given away" value={wholeMoney(-totals.given)} />}
+        <SumLine isTotal label="Left over" value={wholeMoney(totals.kept)} />
+      </div>
+      <h2 className="section-title">What you spent it on</h2>
       <SelectField
-        label="Spending for"
+        label="Who it was for"
         options={[['', 'Everyone'], ...whoChoices(data).map((name) => [name, name] as const)]}
         value={person}
         onChange={setPerson}

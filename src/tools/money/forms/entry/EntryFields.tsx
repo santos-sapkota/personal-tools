@@ -43,7 +43,7 @@ export function AccountFields({ draft, change }: FieldsProps) {
     (draft.type === 'repayment' && draft.direction === 'in');
   return (
     <SelectField
-      label={moneyComesIn ? 'Into' : 'From'}
+      label={moneyComesIn ? 'Into' : 'Paid from'}
       options={options}
       value={draft.accountId}
       onChange={(accountId) => change({ accountId })}
@@ -209,13 +209,12 @@ function TopicField({ draft, change }: FieldsProps) {
   const { data } = useMoney();
   return (
     <TextField
-      label="Topic"
+      label="What is it about?"
       value={draft.topic}
       onChange={(topic) => change({ topic })}
       suggestions={topicsIn(data)}
       maxLength={40}
-      placeholder="General"
-      hint="Keeps separate matters apart, such as Bike or Dhukuti."
+      placeholder="Optional, such as Bike or Dhukuti"
     />
   );
 }

@@ -7,6 +7,8 @@ export const ADDRESS = {
   settings: '#/money/settings',
 } as const;
 
+export const reportAddress = (report: string) => `${ADDRESS.reports}/${report}`;
+
 export const personAddress = (person: string) => `${ADDRESS.people}/${encodeURIComponent(person)}`;
 
 export const accountEntriesAddress = (accountId: string) =>

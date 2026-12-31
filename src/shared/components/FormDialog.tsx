@@ -5,9 +5,12 @@ export class FormError extends Error {}
 
 interface Props {
   title: string;
-  submitLabel: string;
+  /** A small button beside the title. */
+  titleButton?: ReactNode;
+  /** Left out when tapping something in the form is enough. */
+  submitLabel?: string;
   /** Saves the form. Throw a FormError to keep it open and say what's wrong. */
-  onSubmit: () => Promise<void>;
+  onSubmit?: () => Promise<void>;
   onClose: () => void;
   /** More buttons. They share a row with Cancel, below the main button. */
   otherButtons?: ReactNode;
@@ -38,7 +41,7 @@ export function FormDialog(props: Props) {
     setIsSaving(true);
     setError('');
     try {
-      await props.onSubmit();
+      await props.onSubmit?.();
     } catch (problem) {
       setError(messageFor(problem));
       setIsSaving(false);
@@ -48,7 +51,10 @@ export function FormDialog(props: Props) {
   return (
     <dialog ref={dialog} aria-labelledby={titleId} onClose={props.onClose}>
       <form onSubmit={submit} noValidate autoComplete="off">
-        <h2 id={titleId}>{props.title}</h2>
+        <div className="form-title">
+          <h2 id={titleId}>{props.title}</h2>
+          {props.titleButton}
+        </div>
         {props.children}
         {error && (
           <p ref={errorText} className="form-error" role="alert">
@@ -56,7 +62,7 @@ export function FormDialog(props: Props) {
           </p>
         )}
         <div className={props.otherButtons ? 'form-buttons main-on-top' : 'form-buttons'}>
-          <button className="primary">{props.submitLabel}</button>
+          {props.submitLabel && <button className="primary">{props.submitLabel}</button>}
           {props.otherButtons}
           <button type="button" onClick={props.onClose}>
             Cancel
