@@ -17,6 +17,25 @@
   margin: 30px 0 4px;
 }
 
+.with-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.with-link a {
+  padding: 8px 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.group-title {
+  margin: 18px 0 2px;
+  font-size: 16px;
+}
+.icon {
+  flex: none;
+}
+
 /* Row: one line of a list, with text on the left and an amount on the right */
 .row {
   display: flex;
@@ -33,6 +52,9 @@
   text-align: left;
   text-decoration: none;
   font-weight: 500;
+}
+.row > .icon {
+  color: var(--accent);
 }
 .row-text {
   flex: 1;
@@ -145,6 +167,24 @@ details[open] > summary.row::after {
   }
 }
 
+/* Chips: tap one of several */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chips button {
+  padding: 6px 13px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--button);
+  border-color: var(--button);
+  color: #fff;
+}
+
 /* Stepper: ‹ December 2026 › */
 .stepper {
   display: flex;
@@ -195,6 +235,46 @@ dialog::backdrop {
 }
 dialog h2 {
   font-size: 24px;
+}
+.form-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.more-details {
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+}
+.more-details summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 10px 12px;
+}
+.more-details summary span:first-child {
+  font-weight: 600;
+  font-size: 15px;
+}
+.more-details summary {
+  list-style: none;
+}
+.more-details summary::-webkit-details-marker {
+  display: none;
+}
+.more-details summary span:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 3px 10px;
+  border: solid var(--text-soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.more-details > div {
+  padding: 0 12px 12px;
 }
 dialog form {
   display: grid;
@@ -347,6 +427,9 @@ dialog details[open] .field {
   padding: 10px 12px;
   border-radius: 10px;
   min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .icon-button {
   display: grid;
@@ -370,6 +453,13 @@ dialog details[open] .field {
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: var(--background);
     border-top: 1px solid var(--line);
+  }
+  .tabs a {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: 13px;
   }
   .screen {
     padding-bottom: calc(150px + env(safe-area-inset-bottom)); /* Clear of the tabs and a toast. */

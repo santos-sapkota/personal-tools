@@ -30,7 +30,8 @@ export function describeEntry(entry: Entry, context: Context): EntryText {
 
   return {
     title: entry.note || title,
-    details: [details, ...extras].join(', '),
+    // The title already says what it was, unless a note took its place.
+    details: [entry.note && title, details, ...extras].filter(Boolean).join(', '),
     amount: sign + formatMoney(amount, entry.currency),
   };
 }
@@ -45,19 +46,19 @@ function partsOf(
     case 'income':
       return {
         title: entry.category,
-        details: `${entry.category} into ${accountName(entry.accountId)}`,
+        details: accountName(entry.accountId),
         sign: '+',
       };
     case 'expense':
       return {
         title: entry.category,
-        details: `${entry.category} from ${accountName(entry.accountId)}`,
+        details: accountName(entry.accountId),
         sign: '−',
       };
     case 'transfer': {
       const fee = entry.fee ? `, fee ${money(entry.fee)}` : '';
       return {
-        title: 'Transfer',
+        title: 'Moved',
         details: `${accountName(entry.accountId)} to ${accountName(entry.toAccountId)}${fee}`,
         sign: '',
       };
@@ -65,30 +66,30 @@ function partsOf(
     case 'sharedBill': {
       const details =
         entry.paidBy === 'them'
-          ? `${entry.person} paid ${money(entry.amount)}, this is your share`
-          : `Your share of ${money(entry.amount)}, with ${entry.shares.map((share) => share.person).join(', ')}`;
+          ? `your share, ${entry.person} paid`
+          : `your share of ${money(entry.amount)}`;
       return { title: entry.category, details, sign: '−', amount: effectOf(entry).spent };
     }
     case 'lent':
       return {
         title: `Lent to ${entry.person}`,
-        details: `To ${entry.person} from ${accountName(entry.accountId)}`,
+        details: accountName(entry.accountId),
         sign: '−',
       };
     case 'borrowed':
       return {
         title: `Borrowed from ${entry.person}`,
-        details: `From ${entry.person} into ${accountName(entry.accountId)}`,
+        details: accountName(entry.accountId),
         sign: '+',
       };
     case 'held':
       return {
-        title: `Held for ${entry.person}`,
-        details: `Held for ${entry.person}, into ${accountName(entry.accountId)}`,
+        title: `Kept for ${entry.person}`,
+        details: accountName(entry.accountId),
         sign: '+',
       };
     case 'repayment': {
-      const details = `${entry.person}, ${accountName(entry.accountId)}`;
+      const details = accountName(entry.accountId);
       if (entry.direction === 'in') {
         return { title: `${entry.person} paid you back`, details, sign: '+' };
       }
@@ -98,13 +99,13 @@ function partsOf(
     case 'given':
       return {
         title: `Given to ${entry.person}`,
-        details: `Given to ${entry.person} from ${accountName(entry.accountId)}`,
+        details: accountName(entry.accountId),
         sign: '−',
       };
     case 'oldBalance':
       return {
-        title: entry.reason === 'closed' ? 'Closed without paying' : 'Old balance',
-        details: `${entry.person}, no money moved`,
+        title: entry.reason === 'closed' ? 'Settled without paying' : 'Old debt',
+        details: entry.person,
         sign: '',
       };
   }

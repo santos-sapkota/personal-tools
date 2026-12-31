@@ -18,7 +18,6 @@ interface PersonTotal {
 export function PeopleScreen() {
   const { data, summary, money } = useMoney();
   const openForm = useOpenForm();
-  const { owedToMe, iOwe, holding } = summary.standing;
 
   const names = [...new Set(summary.personBalances.map((balance) => balance.person))];
   const people = names.map((person): PersonTotal => {
@@ -34,28 +33,38 @@ export function PeopleScreen() {
     .filter((person) => person.open.length)
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
   const settled = people.filter((person) => !person.open.length);
-  const holdingText = holding ? ` and hold ${money(holding)} for others` : '';
+  const groups = GROUPS.map(({ title, holds }) => ({ title, people: active.filter(holds) }));
 
   return (
     <Screen
       title="People"
       action={
-        <button
-          disabled={!data.accounts.length}
-          onClick={() => openForm({ form: 'entry', draft: { type: 'lent' } })}
-        >
+        <button disabled={!data.accounts.length} onClick={() => openForm({ form: 'entry' })}>
           Add
         </button>
       }
     >
-      <p className="soft">
-        {people.length
-          ? `You’re owed ${money(owedToMe)}. You owe ${money(iOwe)}${holdingText}.`
-          : 'People you lend to, borrow from, split bills with or hold money for will appear here.'}
-      </p>
-      {active.map((person) => (
-        <PersonRow key={person.person} {...person} />
-      ))}
+      {people.length === 0 && (
+        <p className="soft">
+          People you lend to, borrow from, split bills with or keep money for will appear here.
+        </p>
+      )}
+      {groups.map(
+        ({ title, people }) =>
+          people.length > 0 && (
+            <section key={title}>
+              <div className="group-heading">
+                <h2>{title}</h2>
+                <b className="number">
+                  {money(sum(people.map((person) => Math.abs(person.total))))}
+                </b>
+              </div>
+              {people.map((person) => (
+                <PersonRow key={person.person} {...person} />
+              ))}
+            </section>
+          ),
+      )}
       {settled.length > 0 && (
         <RowGroup title={`Settled (${settled.length})`}>
           {settled.map((person) => (
@@ -67,6 +76,16 @@ export function PeopleScreen() {
   );
 }
 
+/** Each person is in one group, by what their open matters add up to. */
+const isHolding = ({ total, open }: PersonTotal) =>
+  total < 0 && open.every((balance) => balance.isHeld);
+const GROUPS = [
+  { title: 'They owe you', holds: ({ total }: PersonTotal) => total > 0 },
+  { title: 'You owe them', holds: (person: PersonTotal) => person.total < 0 && !isHolding(person) },
+  { title: 'You’re keeping for them', holds: isHolding },
+  { title: 'Evens out', holds: ({ total }: PersonTotal) => total === 0 },
+];
+
 function PersonRow({ person, total, open }: PersonTotal) {
   const { money } = useMoney();
   const topics = open.map((balance) => balance.topic).filter((topic) => topic !== GENERAL_TOPIC);
@@ -76,14 +95,6 @@ function PersonRow({ person, total, open }: PersonTotal) {
       title={person}
       note={[...new Set(topics)].join(', ')}
       value={money(Math.abs(total))}
-      valueNote={statusOf(total, open)}
     />
   );
-}
-
-function statusOf(total: number, open: PersonBalance[]): string {
-  if (!open.length) return 'settled';
-  if (total > 0) return 'owes you';
-  if (total < 0) return open.every((balance) => balance.isHeld) ? 'you hold' : 'you owe';
-  return 'evens out';
 }

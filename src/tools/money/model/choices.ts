@@ -1,16 +1,16 @@
 import type { AccountKind, EntryType } from './types';
 
 export const ENTRY_TYPE_NAMES: Record<EntryType, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  transfer: 'Transfer',
-  sharedBill: 'Shared bill',
+  expense: 'Spent',
+  income: 'Received',
+  transfer: 'Moved',
+  sharedBill: 'Split bill',
   lent: 'Lent',
   borrowed: 'Borrowed',
-  repayment: 'Repayment',
-  oldBalance: 'Old balance',
+  repayment: 'Paid back',
+  oldBalance: 'Old debt',
   given: 'Given',
-  held: 'Held for someone',
+  held: 'Kept for someone',
 };
 
 export const ACCOUNT_KIND_NAMES: Record<AccountKind, string> = {

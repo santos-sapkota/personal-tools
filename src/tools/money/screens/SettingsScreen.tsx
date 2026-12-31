@@ -1,4 +1,4 @@
-import { ButtonRow } from '../../../shared/components/Rows';
+import { ButtonRow, RowGroup } from '../../../shared/components/Rows';
 import { Screen } from '../../../shared/components/Screen';
 import { formatDay, toDay, today } from '../../../shared/dates';
 import { giveFile } from '../../../shared/files';
@@ -49,26 +49,24 @@ export function SettingsScreen() {
           onClick={() => void sync.sync()}
         />
       )}
-      <ButtonRow title="Save a backup" note={backupStatus} onClick={saveBackup} />
-      <ButtonRow
-        title="Open a backup"
-        note="Replaces everything on this device"
-        onClick={chooseBackup}
-      />
-      <ButtonRow
-        title="Export entries for Excel"
-        note="One line for each entry"
-        onClick={exportCsv}
-      />
-      <ButtonRow
-        title={isExample ? 'Clear the example data' : 'Erase everything'}
-        note={isExample ? 'Start with an empty app' : 'Removes all records from this device'}
-        onClick={() => openForm({ form: 'erase' })}
-      />
+      <RowGroup title="Backup, export and erase">
+        <ButtonRow title="Save a backup" note={backupStatus} onClick={saveBackup} />
+        <ButtonRow
+          title="Open a backup"
+          note="Replaces everything on this device"
+          onClick={chooseBackup}
+        />
+        <ButtonRow title="Export entries for Excel" onClick={exportCsv} />
+        <ButtonRow
+          title={isExample ? 'Clear the example data' : 'Erase everything'}
+          note={isExample ? 'Start with an empty app' : 'Removes all records from this device'}
+          onClick={() => openForm({ form: 'erase' })}
+        />
+      </RowGroup>
       <p className="soft small settings-note">
-        {canSync
-          ? 'Your records are kept on this device. Syncing also keeps a copy in your own Google Drive, and they are sent nowhere else.'
-          : 'Your records are kept only on this device and never sent anywhere. Phone and computer don’t share records yet, so use one of them until sync is added.'}
+        {saved.device.lastSyncedAt
+          ? 'Your records stay on this device and in your own Google Drive.'
+          : 'Your records stay on this device.'}
       </p>
     </Screen>
   );
@@ -77,7 +75,7 @@ export function SettingsScreen() {
 function useBackupStatus(): string {
   const { saved } = useMoney();
   const { lastBackupAt } = saved.device;
-  if (!lastBackupAt) return 'Not saved yet. Keep the file somewhere safe, such as your Drive.';
+  if (!lastBackupAt) return 'Not saved yet';
   const count = countChangesSince(saved, lastBackupAt);
   const changes = count ? `, ${count} ${count === 1 ? 'change' : 'changes'} since` : '';
   return `Last saved ${formatDay(toDay(new Date(lastBackupAt)))}${changes}`;

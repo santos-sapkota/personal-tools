@@ -64,6 +64,8 @@ Rent manager works the same way. Its **`rules/bills.ts`** works out every bill, 
 
 | To change                       | Edit                                                                 |
 | ------------------------------- | -------------------------------------------------------------------- |
+| Words for each type of entry | `tools/money/model/happenings.ts` |
+| Icons | `shared/components/Icon.tsx` |
 | Categories                      | `tools/money/model/choices.ts`                                       |
 | Colours and fonts               | `shared/styles/base.css`                                             |
 | What a type of entry does       | `tools/money/rules/effects.ts`                                       |

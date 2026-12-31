@@ -69,6 +69,18 @@ function actions(page) {
   /** Fills in a form by its labels. Values as [text] choose from a list. */
   async function fill(values) {
     for (const [label, value] of Object.entries(values)) {
+      if (label === 'Details') {
+        await form.locator('summary', { hasText: 'Details' }).click();
+        await fill(value);
+        continue;
+      }
+      const chip = form.getByRole('group', { name: label, exact: true });
+      if (Array.isArray(value) && (await chip.count())) {
+        const more = chip.getByRole('button', { name: 'More…' });
+        if (await more.count()) await more.click();
+        await chip.getByRole('button', { name: value[0], exact: true }).click();
+        continue;
+      }
       if (Array.isArray(value)) await field(label).selectOption({ label: value[0] });
       else await field(label).fill(value);
     }
@@ -77,23 +89,32 @@ function actions(page) {
     await form.getByRole('button', { name, exact: true }).click();
     await form.waitFor({ state: 'detached' });
   }
-  async function addEntry(tab, values, whatHappened) {
+  /** Adds an entry from Home. "what" is Spent, Received, or a line from the Other list. */
+  async function addEntry(what, values) {
     await goTo('Home');
-    await button('Add entry').click();
-    await form.getByRole('button', { name: tab, exact: true }).click();
-    if (whatHappened) await field('What happened?').selectOption({ label: whatHappened });
-    await fill(values);
-    await submit('Add entry');
+    if (what === 'Spent' || what === 'Received') await button(what).click();
+    else {
+      await button('Other').click();
+      await form.getByRole('button', { name: new RegExp(`^${what}`) }).click();
+    }
+    const usual = { Spent: ['Food'], Received: ['Salary'] }[what];
+    await fill(usual ? { Category: usual, ...values } : values);
+    await submit('Save');
   }
-  const total = (name) =>
-    page.locator('.totals-pair p', { hasText: name }).locator('b').innerText();
+  /** Settings, with its backup rows open. */
+  async function goToBackups() {
+    await goTo('Settings');
+    const group = page.locator('details', { hasText: 'Backup, export and erase' });
+    if ((await group.getAttribute('open')) === null) await group.locator('summary').first().click();
+  }
+  const inAccounts = () => page.locator('.totals b').innerText();
   const picture = (name) => page.screenshot({ path: `${OUTPUT}${name}.png`, fullPage: true });
-  return { button, goTo, form, field, fill, submit, addEntry, total, picture };
+  return { button, goTo, form, field, fill, submit, addEntry, goToBackups, inAccounts, picture };
 }
 
 async function everydayUse() {
   const app = await openApp();
-  const { page, button, goTo, form, fill, submit, addEntry, total } = app;
+  const { page, button, goTo, goToBackups, form, fill, submit, addEntry, inAccounts } = app;
 
   // Set up accounts
   assert.equal(await page.getByLabel('Main currency').inputValue(), 'NPR');
@@ -109,56 +130,68 @@ async function everydayUse() {
     await fill({ Name: name, [label]: amount });
     await submit('Save account');
   }
-  assert.equal(await total('In accounts'), 'Rs 1,05,000');
+  assert.equal(await inAccounts(), 'Rs 1,05,000');
 
   // One of each kind of entry
-  await addEntry('Income', { Amount: '90000', Category: ['Salary'] });
-  await addEntry('Expense', { Amount: '450.50', Category: ['Food'], Note: 'Lunch' });
-  await addEntry(
-    'People',
-    { Amount: '52000', Person: 'Mum', Topic: 'Rent' },
-    'I’m holding money for someone',
-  );
-  await addEntry('People', { Amount: '10000', Person: 'Dad' }, 'I gave money, it won’t come back');
-  await addEntry('People', { Amount: '3000', Person: 'Hari' }, 'I lent money, it will come back');
-  await addEntry(
-    'People',
-    { 'Which way?': ['I owe them'], Amount: '7000', Person: 'Sita' },
-    'Old balance from before',
-  );
-  assert.equal(await total('In accounts'), 'Rs 2,33,550');
-  assert.equal(await total('Really yours'), 'Rs 1,74,550');
-  await addEntry(
-    'People',
-    { 'Whole bill': '900', 'Shared with': 'Asha, bikash' },
-    'We split a bill',
-  );
+  await addEntry('Received', { Amount: '90000', Category: ['Salary'] });
+  await addEntry('Spent', { Amount: '450.50', Category: ['Food'], Note: 'Lunch' });
+  await addEntry('I’m keeping someone’s money', {
+    Amount: '52000',
+    Person: 'Mum',
+    Details: { 'What is it about?': 'Rent' },
+  });
+  await addEntry('I gave money', { Amount: '10000', Person: 'Dad' });
+  await addEntry('I lent money', { Amount: '3000', Person: 'Hari' });
+  await addEntry('An old debt', {
+    'Which way?': ['I owe them'],
+    Amount: '7000',
+    Person: 'Sita',
+  });
+  assert.equal(await inAccounts(), 'Rs 2,33,550');
+  await page
+    .locator('summary', { hasText: 'Yours after debts' })
+    .getByText('Rs 1,74,550')
+    .waitFor();
+  await addEntry('We split a bill', {
+    'Whole bill': '900',
+    'Shared with': 'Asha, bikash',
+    Category: ['Food'],
+  });
 
   // Mistakes are explained, and the form stays open
-  await button('Add entry').click();
-  await form.getByRole('button', { name: 'Add entry' }).click();
+  await button('Spent').click();
+  await form.getByRole('button', { name: 'Save' }).click();
   await form.getByText('Enter an amount above zero.').waitFor();
-  await fill({ Amount: '5', Category: ['Other'] });
-  await form.getByRole('button', { name: 'Add entry' }).click();
+  await fill({ Amount: '5' });
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByText('Choose a category.').waitFor();
+  await fill({ Category: ['Other'] });
+  await form.getByRole('button', { name: 'Save' }).click();
   await form.getByText('Add a note').waitFor();
+
+  // Choosing the wrong thing first loses nothing, and the details open
+  await form.getByRole('button', { name: 'Change' }).click();
+  await form.getByRole('button', { name: /^I spent money/ }).click();
+  assert.equal(await form.getByLabel('Amount').inputValue(), '5');
+  await form.locator('summary').click();
   await page.screenshot({ path: `${OUTPUT}form.png` });
-  const boxes = await Promise.all(
-    ['Date', 'Note'].map((name) => form.getByLabel(name).boundingBox()),
+  const [note, date] = await Promise.all(
+    ['Note', 'Date'].map((name) => form.getByLabel(name).boundingBox()),
   );
-  assert.ok(boxes[0].y + boxes[0].height <= boxes[1].y, 'Date and note overlap');
+  assert.ok(note.y + note.height <= date.y, 'Date and note overlap');
   await submit('Cancel');
 
   // Pass on rent, close a debt, rename a person
   await goTo('People');
   await page.getByRole('link', { name: /^Mum/ }).click();
-  await button('Pass on').click();
+  await button('I passed it on').click();
   assert.equal(await form.getByLabel('Amount').inputValue(), '52000');
-  await submit('Add entry');
-  await page.getByText('Nothing open.').waitFor();
+  await submit('Save');
+  await page.getByText('All settled.').waitFor();
   await page.goBack();
   await page.getByRole('link', { name: /^Sita/ }).click();
-  await button('Close without paying').click();
-  await page.getByText('Closed. No account changed.').waitFor();
+  await button('Settle without paying').click();
+  await page.getByText('Settled. No account changed.').waitFor();
   await button('Rename').click();
   await fill({ 'New name': 'Sita Di' });
   await submit('Save name');
@@ -167,14 +200,14 @@ async function everydayUse() {
   // Everything is still there after closing the app
   await page.reload();
   await goTo('Home');
-  assert.equal(await total('In accounts'), 'Rs 1,80,650');
+  assert.equal(await inAccounts(), 'Rs 1,80,650');
 
   // Edit, delete and undo
-  await goTo('Entries');
+  await goTo('History');
   await page.getByLabel('Search entries').fill('lunch');
   await button(/^Lunch/).click();
   await fill({ Amount: '500' });
-  await submit('Save changes');
+  await submit('Save');
   await button(/Rs 500/).click();
   await submit('Delete');
   await page.getByText('Nothing matches.').waitFor();
@@ -189,15 +222,16 @@ async function everydayUse() {
   await fill({ means: 'Asha' });
   await submit('Save family');
   await goTo('Reports');
-  await button('Family').click();
+  await page.getByRole('link', { name: /^Family/ }).click();
   await page.getByText('Rs 10,000').first().waitFor();
-  await button('Where it went').click();
+  await goTo('Reports');
+  await page.getByRole('link', { name: /^Where it all went/ }).click();
   await page.getByText('is still yours').waitFor();
 
   // Backup, Excel, erase and open again
   await goTo('Home');
-  const before = await total('In accounts');
-  await goTo('Settings');
+  const before = await inAccounts();
+  await goToBackups();
   const backup = await download(page, () => button(/^Save a backup/, false).click(), 'backup.json');
   const csv = await download(page, () => button(/^Export/, false).click(), 'entries.csv');
   assert.match(readFileSync(csv, 'utf8'), /"Lunch"/);
@@ -208,13 +242,13 @@ async function everydayUse() {
   await page.getByText('nothing was changed').waitFor();
   await openBackup(backup);
   await submit('Open backup');
-  assert.equal(await total('In accounts'), before);
+  assert.equal(await inAccounts(), before);
 
   // A second tab follows along
   const second = await app.context.newPage();
   await second.goto(`${address}#/money`);
   await second.getByText(before).first().waitFor();
-  await addEntry('Expense', { Amount: '100' });
+  await addEntry('Spent', { Amount: '100' });
   await second.getByText(before).first().waitFor({ state: 'detached' });
   await app.context.close();
 
@@ -243,26 +277,32 @@ async function exampleOnEveryScreen() {
     await page.emulateMedia({ colorScheme: size === 'small' ? 'dark' : 'light' });
     await goTo('Home');
     await check(app, 'home', size);
-    await button('Add entry').click();
+    await button('Spent').click();
     await checkForm(app, 'add entry', size);
+    await button('Other').click();
+    await checkForm(app, 'what happened', size);
     await goTo('People');
     await check(app, 'people', size);
-    await page.getByRole('link', { name: /^Mira Aunty/ }).click();
-    await page.getByRole('heading', { name: 'Mira Aunty' }).waitFor();
+    await page.getByRole('link', { name: /^Maya/ }).click();
+    await page.getByRole('heading', { name: 'Maya' }).waitFor();
     await check(app, 'person', size);
-    await goTo('Entries');
+    await goTo('History');
     await check(app, 'entries', size);
     await button(/^Taxi/).first().click();
     await checkForm(app, 'edit entry', size);
     await goTo('Settings');
     await check(app, 'settings', size);
+    await app.goToBackups();
     await button(/^Clear the example data/).click();
     await checkForm(app, 'clear', size);
     await button(/^Monthly budgets/).click();
     await checkForm(app, 'budgets', size);
     await goTo('Reports');
-    for (const report of ['Month', 'Where it went', '6 months', 'Family', 'Trips']) {
-      await button(report).click();
+    await check(app, 'reports', size);
+    for (const report of ['Where it all went', 'Last 6 months', 'Family', 'Trips and projects']) {
+      await goTo('Reports');
+      await page.getByRole('link', { name: new RegExp(`^${report}`) }).click();
+      await page.getByRole('heading', { name: report }).waitFor();
       await check(app, `report ${report}`, size);
     }
   }
@@ -270,19 +310,19 @@ async function exampleOnEveryScreen() {
 }
 
 async function offlineUse() {
-  const { context, page, addEntry, button, total, form } = await openApp();
+  const { context, page, addEntry, button, inAccounts, form } = await openApp();
   await button('Try it with example data').click();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await context.setOffline(true);
   await page.reload();
-  const before = await total('In accounts');
-  await addEntry('Expense', { Amount: '50' });
+  const before = await inAccounts();
+  await addEntry('Spent', { Amount: '50' });
   await page.reload();
-  assert.notEqual(await total('In accounts'), before);
+  assert.notEqual(await inAccounts(), before);
 
   await page.goto(address + '#/money/add');
-  await form.getByText('Add entry').first().waitFor();
+  await form.getByText('What happened?').waitFor();
   await context.close();
 }
 
@@ -322,18 +362,18 @@ async function syncTwoDevices() {
   await computer.picture('sync setup');
   await computer.button('Get them from Google Drive').click();
   await computer.page.getByText('Now using the records from Google Drive').waitFor();
-  assert.equal(await computer.total('In accounts'), 'Rs 1,000');
+  assert.equal(await computer.inAccounts(), 'Rs 1,000');
 
   // Both add something, then both have both
-  await phone.addEntry('Expense', { Amount: '100', Note: 'Lunch' });
-  await computer.addEntry('Income', { Amount: '500' });
+  await phone.addEntry('Spent', { Amount: '100', Note: 'Lunch' });
+  await computer.addEntry('Received', { Amount: '500' });
   await phone.button('Sync, changes waiting').waitFor();
   await phone.picture('sync waiting');
   await syncAgain(phone);
   await syncAgain(computer);
   await syncAgain(phone);
   for (const device of [phone, computer]) {
-    assert.equal(await device.total('In accounts'), 'Rs 1,400');
+    assert.equal(await device.inAccounts(), 'Rs 1,400');
   }
 
   // Both edit the same entry: the later edit wins. Then a deletion reaches the other device.
@@ -341,10 +381,10 @@ async function syncTwoDevices() {
     [computer, '200'],
     [phone, '300'],
   ]) {
-    await device.goTo('Entries');
+    await device.goTo('History');
     await device.button(/^Lunch/).click();
     await device.fill({ Amount: amount });
-    await device.submit('Save changes');
+    await device.submit('Save');
   }
   await syncAgain(phone);
   await syncAgain(computer);
@@ -366,15 +406,15 @@ async function syncTwoDevices() {
   await computer.page.locator('summary', { hasText: 'Pocket' }).click();
   await computer.button('Edit').click();
   await computer.submit('Delete');
-  await phone.addEntry('Income', { Amount: '50', Into: ['Pocket (Rs 0)'] });
+  await phone.addEntry('Received', { Amount: '50', Into: ['Pocket'] });
   await syncAgain(computer);
   await syncAgain(phone);
   await syncAgain(computer);
   await computer.page.locator('summary', { hasText: 'Pocket' }).waitFor();
-  assert.equal(await computer.total('In accounts'), await phone.total('In accounts'));
+  assert.equal(await computer.inAccounts(), await phone.inAccounts());
 
   // A failed upload loses nothing, and the next sync finishes the job
-  await phone.addEntry('Income', { Amount: '7' });
+  await phone.addEntry('Received', { Amount: '7' });
   google.failNextUpload = true;
   await syncButton(phone).click();
   await phone.page.getByText('Google Drive had a problem').waitFor();
@@ -382,7 +422,7 @@ async function syncTwoDevices() {
   await syncAgain(phone);
 
   // Opening a backup makes a new set of records, so each device asks which to keep
-  await phone.goTo('Settings');
+  await phone.goToBackups();
   await phone.button(/^Erase everything/).click();
   await phone.submit('Erase everything');
   await phone.button('Try it with example data').click();
@@ -396,14 +436,14 @@ async function syncTwoDevices() {
   await phone.submit('Keep these');
   await isSynced(phone);
 
-  const before = await computer.total('In accounts');
+  const before = await computer.inAccounts();
   await syncButton(computer).click();
   await computer.form.getByLabel(/^Google Drive/).check();
   await computer.submit('Keep these');
   await computer.page.getByText('This is example data').waitFor();
   await computer.button('Undo').click();
   await computer.page.getByText('This is example data').waitFor({ state: 'detached' });
-  assert.equal(await computer.total('In accounts'), before);
+  assert.equal(await computer.inAccounts(), before);
 
   // The pass runs out: Google is asked again, with the same account
   google.endPasses();
@@ -657,7 +697,7 @@ async function checkForm({ page }, name, size) {
   const form = page.getByRole('dialog');
   const last = form.getByRole('button', { name: 'Cancel' });
   await last.scrollIntoViewIfNeeded();
-  const squeezed = await form.locator('button').evaluateAll((buttons) =>
+  const squeezed = await form.locator('button:not(.row)').evaluateAll((buttons) =>
     buttons
       .filter((button) => {
         const text = document.createRange();

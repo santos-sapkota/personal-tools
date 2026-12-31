@@ -3,7 +3,7 @@ import { ADDRESS } from '../addresses';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
 
-/** Where the "Add entry" shortcut on the app's icon leads: Home, with the form already open. */
+/** Where the "Add entry" shortcut on the app's icon leads: Home, already asking what happened. */
 export function AddEntryShortcut() {
   const { data } = useMoney();
   const openForm = useOpenForm();

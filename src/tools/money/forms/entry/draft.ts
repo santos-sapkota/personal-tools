@@ -149,10 +149,23 @@ export function categoryChoices(draft: EntryDraft): string[] {
   return hasOldCategory ? [...usual, original.category] : usual;
 }
 
+/** Empty until one is chosen, so nothing is filed in the wrong place by accident. */
 export const categoryOf = (draft: EntryDraft): string => {
   const choices = categoryChoices(draft);
-  return choices.includes(draft.category) ? draft.category : choices[0];
+  return choices.includes(draft.category) ? draft.category : '';
 };
+
+/** The same choices, with the ones used most often lately first. */
+export function categoriesByUse({ entries }: MoneyData, draft: EntryDraft): string[] {
+  const isIncome = draft.type === 'income';
+  const uses = new Map<string, number>();
+  for (const entry of entries.slice(0, 200)) {
+    if (!('category' in entry) || (entry.type === 'income') !== isIncome) continue;
+    uses.set(entry.category, (uses.get(entry.category) ?? 0) + 1);
+  }
+  const usesOf = (name: string) => uses.get(name) ?? 0;
+  return categoryChoices(draft).toSorted((a, b) => usesOf(b) - usesOf(a));
+}
 
 /** True for entries that leave all my accounts alone. */
 export const usesNoAccount = (draft: EntryDraft) =>
@@ -202,6 +215,7 @@ export function buildEntry(data: MoneyData, draft: EntryDraft): Entry {
   };
   const category = () => {
     const chosen = categoryOf(draft);
+    if (!chosen) throw new FormError('Choose a category.');
     if (chosen === OTHER && !base.note) {
       throw new FormError('Add a note, so you know later what “Other” was.');
     }

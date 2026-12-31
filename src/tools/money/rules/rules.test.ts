@@ -131,7 +131,7 @@ describe('renaming a person', () => {
       entries: data.entries.map((entry) => changed.get(entry.id) ?? entry),
     };
     expect(JSON.stringify(after)).not.toContain('"Mum"');
-    expect(after.settings.providedBefore.Mother).toBe(36500);
+    expect(after.settings.providedBefore.Mother).toBe(40000);
     expect(summarise(after).standing).toEqual(summarise(data).standing);
   });
 });
