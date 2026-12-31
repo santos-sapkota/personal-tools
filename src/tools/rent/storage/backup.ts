@@ -1,7 +1,10 @@
-import { RATE_NAMES } from '../model/choices';
+import { NewerFileError } from '../../../shared/sync/driveSync';
+import { TYPE_NAMES } from '../model/choices';
+import { upgradeItems } from './firstVersion';
 import { toRentData, type RentItem } from './items';
 
 const APP = 'rent-manager';
+const VERSION = 2;
 
 export interface Backup {
   items: Map<string, RentItem>;
@@ -16,7 +19,7 @@ type SyncDetails = Pick<Backup, 'recordsId' | 'isExample'>;
 export const writeBackup = (items: Iterable<RentItem>, details: SyncDetails = {}): string =>
   JSON.stringify({
     app: APP,
-    version: 1,
+    version: VERSION,
     savedAt: new Date().toISOString(),
     ...details,
     items: [...items],
@@ -26,8 +29,10 @@ export const writeBackup = (items: Iterable<RentItem>, details: SyncDetails = {}
 export function readBackup(text: string): Backup {
   try {
     const file = JSON.parse(text);
-    if (file.app !== APP || file.version !== 1) throw new Error('Not a backup');
-    const items = file.items as RentItem[];
+    if (file.app !== APP || !(file.version >= 1)) throw new Error('Not a backup');
+    if (file.version > VERSION) throw new NewerFileError();
+    const read = (file.items as RentItem[]).map((item) => [item.key, item] as const);
+    const items = [...upgradeItems(new Map(read)).values()];
     if (!items.every(isItem) || !linksAreComplete(items)) throw new Error('Damaged backup');
     const savedAt = new Date(file.savedAt);
     return {
@@ -36,7 +41,8 @@ export function readBackup(text: string): Backup {
       recordsId: isText(file.recordsId) && file.recordsId ? file.recordsId : undefined,
       isExample: file.isExample === true,
     };
-  } catch {
+  } catch (problem) {
+    if (problem instanceof NewerFileError) throw problem;
     throw new Error('That isn’t a complete Rent manager backup, so nothing was changed.');
   }
 }
@@ -54,24 +60,33 @@ const isMonth = (value: unknown) => isText(value) && /^\d{4}-(0[1-9]|1[0-2])$/.t
 const isNullOr = (value: unknown, check: (value: unknown) => boolean) =>
   value === null || check(value);
 
+const isListOf = (value: unknown, check: (item: unknown) => boolean) =>
+  Array.isArray(value) && value.every(check);
+const isRecordOf = (value: unknown, check: (item: unknown) => boolean) =>
+  isObject(value) && Object.values(value).every(check);
+const isType = (value: unknown) => Object.hasOwn(TYPE_NAMES, String(value));
+
 const CHECKS: Record<string, (value: Fields) => boolean> = {
-  floor: (floor) =>
-    isText(floor.name) &&
-    isNumber(floor.order) &&
-    Array.isArray(floor.solarMonths) &&
-    floor.solarMonths.every(isNumber),
+  floor: (floor) => isText(floor.name) && isNumber(floor.order),
   tenant: (tenant) =>
     isText(tenant.floorId) &&
     isText(tenant.name) &&
-    isYesOrNo(tenant.takesMilk) &&
+    isListOf(tenant.chargeIds, isText) &&
     isMonth(tenant.firstMonth) &&
     isYesOrNo(tenant.firstIsHalf) &&
     isNullOr(tenant.lastMonth, isMonth) &&
     isYesOrNo(tenant.lastIsHalf) &&
     isNumber(tenant.startReading) &&
     isNumber(tenant.startAdvance),
+  charge: (charge) =>
+    isText(charge.name) &&
+    isText(charge.noteName) &&
+    isListOf(charge.months, isNumber) &&
+    isYesOrNo(charge.isDaily) &&
+    isNumber(charge.order),
   rate: (rate) =>
-    Object.hasOwn(RATE_NAMES, String(rate.kind)) &&
+    isText(rate.chargeId) &&
+    isType(rate.type) &&
     isNullOr(rate.tenantId, isText) &&
     isMonth(rate.from) &&
     isNumber(rate.amount),
@@ -79,22 +94,32 @@ const CHECKS: Record<string, (value: Fields) => boolean> = {
     isText(bill.tenantId) &&
     isMonth(bill.month) &&
     isNumber(bill.reading) &&
-    isNumber(bill.milkQuantity) &&
-    isNullOr(
-      bill.milkAtNewPrice,
-      (milk) => isObject(milk) && isNumber(milk.quantity) && isNumber(milk.rate),
+    isRecordOf(bill.quantities, isNumber) &&
+    isRecordOf(
+      bill.atNewPrice,
+      (more) => isObject(more) && isNumber(more.quantity) && isNumber(more.rate),
     ) &&
     isNullOr(bill.sharedAt, isNumber) &&
     isNullOr(bill.received, isNumber) &&
-    isNullOr(
-      bill.paidRates,
-      (rates) => isObject(rates) && Object.keys(RATE_NAMES).every((kind) => isNumber(rates[kind])),
-    ),
+    isNullOr(bill.paidPrices, isPrices),
 };
+
+const isPrices = (prices: unknown) =>
+  isObject(prices) &&
+  isNumber(prices.rent) &&
+  isListOf(
+    prices.charges,
+    (price) =>
+      isObject(price) &&
+      isText(price.chargeId) &&
+      isText(price.noteName) &&
+      isType(price.type) &&
+      isNumber(price.amount),
+  );
 
 function isItem(item: RentItem): boolean {
   if (!isObject(item) || !isText(item.key) || !isNumber(item.changedAt)) return false;
-  const [, type, id] = item.key.match(/^(floor|tenant|rate|bill):([\w-]{1,80})$/) ?? [];
+  const [, type, id] = item.key.match(/^(floor|tenant|charge|rate|bill):([\w-]{1,80})$/) ?? [];
   if (!type) return false;
   const value: unknown = item.value;
   return value === null || (isObject(value) && value.id === id && CHECKS[type](value));

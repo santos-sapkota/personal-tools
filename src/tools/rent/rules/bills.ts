@@ -1,28 +1,29 @@
-import { round2 } from '../../../shared/numbers';
-import { nepaliMonthNumber, type NepaliMonth } from '../../../shared/nepaliDates';
-import type { Bill, RateKind, RatesInUse, RentData, Tenant } from '../model/types';
+import type { NepaliMonth } from '../../../shared/nepaliDates';
+import { round2, sum } from '../../../shared/numbers';
+import { ELECTRICITY } from '../model/choices';
+import type { Bill, ChargeType, Prices, RentData, Tenant } from '../model/types';
+import { pricesIn } from './prices';
+
+/** One charge on a bill. */
+export interface ChargeLine {
+  chargeId: string;
+  noteName: string;
+  type: ChargeType;
+  /** How many at which price. Two when the price changed during the month. */
+  parts: { count: number; rate: number; amount: number }[];
+  /** Added on top, such as VAT. Only electricity has these. */
+  percents: { percent: number; amount: number }[];
+  total: number;
+}
 
 /** A bill with everything worked out. All amounts are whole rupees. */
 export interface WorkedBill {
   bill: Bill;
   rent: number;
-  extra: number;
   isHalfMonth: boolean;
-  electricity: {
-    previousReading: number;
-    reading: number;
-    units: number;
-    rate: number;
-    /** Before VAT. */
-    amount: number;
-    vatPercent: number;
-    vat: number;
-  };
-  /** One line for each price, or none when they don't take milk. */
-  milk: { quantity: number; rate: number; amount: number }[];
-  /** Null in months without solar. */
-  solar: number | null;
-  /** This month's charges. */
+  meter: { previousReading: number; reading: number; units: number };
+  lines: ChargeLine[];
+  /** This month's rent and charges. */
   charges: number;
   /** Paid too much before. Negative when they still owed some. */
   advance: number;
@@ -34,28 +35,6 @@ export interface WorkedBill {
 
 /** Drops the paisa, always in the tenant's favour. */
 const wholeRupees = (amount: number) => Math.floor(round2(amount));
-
-/** The price of one thing in a month: the newest rate that had started by then, or zero. */
-export function rateIn(
-  data: RentData,
-  kind: RateKind,
-  month: NepaliMonth,
-  tenantId: string | null = null,
-): number {
-  const started = data.rates.filter(
-    (rate) => rate.kind === kind && rate.tenantId === tenantId && rate.from <= month,
-  );
-  return started.at(-1)?.amount ?? 0;
-}
-
-export const ratesIn = (data: RentData, tenant: Tenant, month: NepaliMonth): RatesInUse => ({
-  rent: rateIn(data, 'rent', month, tenant.id),
-  extra: rateIn(data, 'extra', month),
-  electricity: rateIn(data, 'electricity', month),
-  vat: rateIn(data, 'vat', month),
-  milk: rateIn(data, 'milk', month),
-  solar: rateIn(data, 'solar', month),
-});
 
 /**
  * Works out all of a tenant's bills, oldest first. Each one starts from the meter reading and the
@@ -83,48 +62,26 @@ function workOutBill(
   previousReading: number,
   advance: number,
 ): WorkedBill {
-  const rates = bill.paidRates ?? ratesIn(data, tenant, bill.month);
-  const floor = data.floors.find((floor) => floor.id === tenant.floorId);
+  const prices = bill.paidPrices ?? pricesIn(data, tenant, bill.month);
   const isHalfMonth =
     (tenant.firstIsHalf && bill.month === tenant.firstMonth) ||
     (tenant.lastIsHalf && bill.month === tenant.lastMonth);
   const forTheMonth = (amount: number) => wholeRupees(isHalfMonth ? amount / 2 : amount);
 
   const units = round2(bill.reading - previousReading);
-  const electricity = wholeRupees(units * rates.electricity);
-  const vat = wholeRupees((electricity * rates.vat) / 100);
+  const rent = forTheMonth(prices.rent);
+  const lines = prices.charges
+    .filter((price) => price.type !== 'percent')
+    .map((price) => chargeLine(price, prices, bill, units, forTheMonth));
 
-  const milk: WorkedBill['milk'] = [];
-  if (tenant.takesMilk) {
-    milk.push(milkLine(bill.milkQuantity, rates.milk));
-    const { milkAtNewPrice } = bill;
-    if (milkAtNewPrice) milk.push(milkLine(milkAtNewPrice.quantity, milkAtNewPrice.rate));
-  }
-
-  const hasSolar = floor?.solarMonths.includes(nepaliMonthNumber(bill.month));
-  const solar = hasSolar ? forTheMonth(rates.solar) : null;
-  const rent = forTheMonth(rates.rent);
-  const extra = forTheMonth(rates.extra);
-  const milkTotal = milk.reduce((total, line) => total + line.amount, 0);
-  const charges = rent + extra + electricity + vat + milkTotal + (solar ?? 0);
+  const charges = rent + sum(lines.map((line) => line.total));
   const due = round2(charges - advance);
-
   return {
     bill,
     rent,
-    extra,
     isHalfMonth,
-    electricity: {
-      previousReading,
-      reading: bill.reading,
-      units,
-      rate: rates.electricity,
-      amount: electricity,
-      vatPercent: rates.vat,
-      vat,
-    },
-    milk,
-    solar,
+    meter: { previousReading, reading: bill.reading, units },
+    lines,
     charges,
     advance,
     due,
@@ -132,11 +89,41 @@ function workOutBill(
   };
 }
 
-const milkLine = (quantity: number, rate: number) => ({
-  quantity,
-  rate,
-  amount: wholeRupees(quantity * rate),
-});
+function chargeLine(
+  { chargeId, noteName, type, amount: rate }: Prices['charges'][number],
+  prices: Prices,
+  bill: Bill,
+  units: number,
+  forTheMonth: (amount: number) => number,
+): ChargeLine {
+  const part = (count: number, price: number) => ({
+    count,
+    rate: price,
+    amount: wholeRupees(count * price),
+  });
+
+  const parts: ChargeLine['parts'] = [];
+  if (type === 'monthly') parts.push({ count: 1, rate, amount: forTheMonth(rate) });
+  if (type === 'unit') parts.push(part(units, rate));
+  if (type === 'quantity') {
+    parts.push(part(bill.quantities[chargeId] ?? 0, rate));
+    const atNewPrice = bill.atNewPrice[chargeId];
+    if (atNewPrice) parts.push(part(atNewPrice.quantity, atNewPrice.rate));
+  }
+
+  const amount = sum(parts.map((one) => one.amount));
+  const percents =
+    chargeId === ELECTRICITY
+      ? prices.charges
+          .filter((price) => price.type === 'percent')
+          .map(({ amount: percent }) => ({
+            percent,
+            amount: wholeRupees((amount * percent) / 100),
+          }))
+      : [];
+  const total = amount + sum(percents.map((one) => one.amount));
+  return { chargeId, noteName, type, parts, percents, total };
+}
 
 /** The same records with one bill added or changed, to see what it would come to. */
 export function withBill(data: RentData, bill: Bill): RentData {
@@ -152,3 +139,15 @@ export function findWorkedBill(
 ): WorkedBill | undefined {
   return workOutBills(data, tenant).find((worked) => worked.bill.month === month);
 }
+
+/** Whether a charge is on any bill. Then it can't be deleted, only no longer charged. */
+export const isOnAnyBill = (data: RentData, chargeId: string): boolean =>
+  data.tenants.some((tenant) =>
+    data.bills
+      .filter((bill) => bill.tenantId === tenant.id)
+      .some((bill) =>
+        (bill.paidPrices ?? pricesIn(data, tenant, bill.month)).charges.some(
+          (price) => price.chargeId === chargeId,
+        ),
+      ),
+  );

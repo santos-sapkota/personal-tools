@@ -33,8 +33,15 @@ export interface Saved<Value> {
   device: DeviceInfo;
 }
 
-/** A tool's own database on this device. Nothing opens until it is first used. */
-export function createItemDatabase<Value>(name: string) {
+/**
+ * A tool's own database on this device. Nothing opens until it is first used.
+ * "upgrade" converts records from an older version of the app. It gives the same map back when
+ * there is nothing to convert.
+ */
+export function createItemDatabase<Value>(
+  name: string,
+  upgrade: (items: Map<string, Item<Value>>) => Map<string, Item<Value>> = (items) => items,
+) {
   type Contents = Saved<Value>;
   let database: IDBPDatabase | null = null;
   let saved: Contents = { items: new Map(), device: {} };
@@ -69,7 +76,9 @@ export function createItemDatabase<Value>(name: string) {
       database.get('device', 'info') as Promise<DeviceInfo | undefined>,
     ]);
     saved = { items: new Map(items.map((item) => [item.key, item])), device: device ?? {} };
-    return saved;
+    const upgraded = upgrade(saved.items);
+    if (upgraded === saved.items) return saved;
+    return write({ ...saved, items: upgraded }, upgraded.values(), true);
   }
 
   /** Writes everything together, or none of it. */

@@ -1,33 +1,45 @@
 import { describe, expect, it } from 'vitest';
+import type { ChargeType } from '../model/types';
 import { newRate } from '../storage/items';
-import { findWorkedBill, ratesIn, workOutBills } from './bills';
+import { findWorkedBill, isOnAnyBill, workOutBills, type WorkedBill } from './bills';
 import { noteText, writeNote } from './note';
+import { pricesIn } from './prices';
 import { readingsAround, unusualUnits } from './readings';
 import { movedOut, tenantsIn } from './tenants';
 import { bill, rentData, tenant } from './testData';
 
 const only = (data = rentData([bill('2083-07', 150)])) => workOutBills(data, tenant)[0];
 
+const electricity = (worked: WorkedBill) =>
+  worked.lines.find((line) => line.chargeId === 'electricity')!;
+
 describe('a bill', () => {
   it('adds rent, charges, electricity with VAT and milk', () => {
-    const worked = only(rentData([bill('2083-07', 150, { milkQuantity: 30 })]));
-    expect(worked.electricity).toMatchObject({ units: 50, amount: 500, vat: 25 });
+    const worked = only(rentData([bill('2083-07', 150, { quantities: { milk: 30 } })]));
+    expect(worked.meter.units).toBe(50);
+    expect(electricity(worked).total).toBe(500 + 25);
     expect(worked.due).toBe(10_000 + 500 + 525 + 3000);
   });
 
   it('drops the paisa', () => {
     // 51 units are 510, and 5% of that is 25.50.
-    expect(only(rentData([bill('2083-07', 151)])).electricity.vat).toBe(25);
+    const worked = only(rentData([bill('2083-07', 151)]));
+    expect(electricity(worked).percents[0].amount).toBe(25);
   });
 
   it('leaves milk out for someone who takes none', () => {
-    const noMilk = { ...tenant, takesMilk: false };
-    const data = rentData([bill('2083-07', 150, { milkQuantity: 30 })], { tenants: [noMilk] });
-    expect(workOutBills(data, noMilk)[0]).toMatchObject({ milk: [], due: 11_025 });
+    const noMilk = { ...tenant, chargeIds: ['extra', 'electricity', 'vat'] };
+    const data = rentData([bill('2083-07', 150, { quantities: { milk: 30 } })], {
+      tenants: [noMilk],
+    });
+    expect(workOutBills(data, noMilk)[0].due).toBe(11_025);
   });
 
   it('charges milk at two prices when it changed during the month', () => {
-    const milk = { milkQuantity: 10, milkAtNewPrice: { quantity: 20, rate: 110 } };
+    const milk = {
+      quantities: { milk: 10 },
+      atNewPrice: { milk: { quantity: 20, rate: 110 } },
+    };
     const worked = only(rentData([bill('2083-07', 100, milk)]));
     expect(worked.due).toBe(10_500 + 1000 + 2200);
     expect(writeNote(worked).lines).toContain('दुध - (10 * 100) + (20 * 110) = 3,200');
@@ -38,8 +50,8 @@ describe('a bill', () => {
       rentData([bill('2083-08', 100), bill('2083-09', 100)]),
       tenant,
     );
-    expect(mangshir.solar).toBeNull();
-    expect(poush.solar).toBe(200);
+    expect(mangshir.due).toBe(10_500);
+    expect(poush.due).toBe(10_700);
   });
 
   it('halves rent and charges, but not electricity, when someone moves in mid-month', () => {
@@ -52,18 +64,56 @@ describe('a bill', () => {
 describe('rates', () => {
   it('start in their month and leave earlier bills alone', () => {
     const data = rentData([bill('2083-08', 200), bill('2083-09', 300)]);
-    expect(workOutBills(data, tenant).map((worked) => worked.electricity.vat)).toEqual([50, 0]);
+    const vat = workOutBills(data, tenant).map((worked) => electricity(worked).percents[0].amount);
+    expect(vat).toEqual([50, 0]);
   });
 
   it('never change a paid bill, even when corrected', () => {
     const data = rentData([]);
-    const paidRates = ratesIn(data, tenant, '2083-07');
-    const paid = bill('2083-07', 200, { received: 11_550, paidRates });
-    const corrected = [...data.rates, newRate('electricity', '2083-07', 99)];
+    const paidPrices = pricesIn(data, tenant, '2083-07');
+    const paid = bill('2083-07', 200, { received: 11_550, paidPrices });
+    const corrected = [...data.rates, newRate('electricity', 'unit', '2083-07', 99)];
     expect(only(rentData([paid], { rates: corrected })).due).toBe(11_550);
     expect(only(rentData([bill('2083-07', 200)], { rates: corrected })).due).toBeGreaterThan(
       12_000,
     );
+  });
+});
+
+describe('types of charge', () => {
+  const internet = { id: 'net', name: 'Internet', noteName: 'इन्टरनेट', months: [], isDaily: false };
+  /** The note's charges, and what they add to rent and electricity. */
+  const charged = (type: ChargeType, amount: number) => {
+    const payer = { ...tenant, chargeIds: ['electricity', 'net'] };
+    const data = rentData([bill('2083-07', 150, { quantities: { net: 3 } })], {
+      tenants: [payer],
+    });
+    data.charges = [...data.charges, { ...internet, order: 9 }];
+    data.rates = [...data.rates, newRate('net', type, '2083-07', amount)];
+    const [worked] = workOutBills(data, payer);
+    return [...writeNote(worked).lines.slice(1), worked.due - 10_500];
+  };
+
+  it('can be fixed, for each unit, by quantity or a percentage of electricity', () => {
+    const power = 'बत्ती (150 - 100) - (50 * 10) = 500';
+    expect(charged('monthly', 700)).toEqual([power, 'इन्टरनेट - 700', 700]);
+    expect(charged('unit', 2)).toEqual([power, 'इन्टरनेट - (50 * 2) = 100', 100]);
+    expect(charged('quantity', 20)).toEqual([power, 'इन्टरनेट - (3 * 20) = 60', 60]);
+    expect(charged('percent', 10)).toEqual([`${power} + 10%(50) = 550`, 50]);
+  });
+
+  it('can switch type from a month on', () => {
+    const data = rentData([bill('2083-09', 100), bill('2083-10', 150)]);
+    data.rates = [...data.rates, newRate('solar', 'unit', '2083-10', 3)];
+    const notes = workOutBills(data, tenant).map((worked) => writeNote(worked).lines);
+    expect(notes[0]).toContain('सोलार - 200');
+    expect(notes[1]).toContain('सोलार - (50 * 3) = 150');
+  });
+
+  it('are known to be on a bill, so that they are not deleted', () => {
+    const data = rentData([bill('2083-07', 150)]);
+    expect(isOnAnyBill(data, 'milk')).toBe(true);
+    expect(isOnAnyBill(data, 'solar')).toBe(false);
   });
 });
 

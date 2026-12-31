@@ -74,3 +74,20 @@
   color: var(--accent);
   font-weight: 700;
 }
+
+/* Ticking who pays, or what for */
+.check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.check-list legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.check-list .choice {
+  padding: 9px 14px;
+}

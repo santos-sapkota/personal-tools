@@ -34,8 +34,8 @@ export function RentNotices() {
       {!database.canSave() && (
         <Notice text="This browser won’t let the app save. Anything you enter will be lost when you close it. Open it in a normal window, not a private one." />
       )}
-      {!data.rates.some((rate) => rate.kind === 'electricity') && (
-        <Notice text="Set your rates for electricity, milk and the rest, so bills can be worked out.">
+      {!data.rates.some((rate) => rate.tenantId === null) && (
+        <Notice text="Set what electricity, milk and the rest cost, so bills can be worked out.">
           <a href={ADDRESS.rates}>Set rates</a>
         </Notice>
       )}

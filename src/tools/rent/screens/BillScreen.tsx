@@ -40,7 +40,7 @@ export function BillScreen({ tenantId, month }: { tenantId: string; month: Nepal
       )}
       {!isPaid && (
         <button className={worked ? 'wide' : 'wide primary'} onClick={edit}>
-          {worked ? 'Change reading or milk' : 'Add reading'}
+          {worked ? 'Change this bill' : 'Add reading'}
         </button>
       )}
       {worked && <Payment worked={worked} tenant={tenant} />}
@@ -117,7 +117,7 @@ function Payment({ worked, tenant }: { worked: WorkedBill; tenant: Tenant }) {
   }
 
   const undo = () =>
-    save([billChange({ ...bill, received: null, paidRates: null })]).catch((problem) =>
+    save([billChange({ ...bill, received: null, paidPrices: null })]).catch((problem) =>
       showToast({ message: messageFor(problem) }),
     );
   return (

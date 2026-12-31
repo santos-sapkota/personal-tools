@@ -58,7 +58,7 @@ storage  →  state (useMoney)  →  rules  →  screens
 
 **The most important file is `rules/effects.ts`.** Its `effectOf(entry)` says what each type of entry does to accounts, people and spending. Every balance and report is built from it, so a rule is only ever changed in one place.
 
-Rent manager works the same way. Its **`rules/bills.ts`** works out every bill, `rules/note.ts` writes the note a tenant receives, and rates are saved with the month they start from, so old bills never change. Its months are Nepali, and `shared/nepaliDates.ts` needs each new year's month lengths added.
+Rent manager works the same way. Its **`rules/bills.ts`** works out every bill, `rules/note.ts` writes the note a tenant receives, and rates are saved with the month they start from, so old bills never change. Everything besides rent is a **charge**: fixed each month, for each electricity unit, by quantity, or a percentage of electricity. The type is part of the rate, so switching it leaves old bills alone too. Its months are Nepali, and `shared/nepaliDates.ts` needs each new year's month lengths added.
 
 ## Common changes
 

@@ -4,12 +4,13 @@ import { FormDialog, FormError } from '../../../shared/components/FormDialog';
 import { useToast } from '../../../shared/components/Toast';
 import { newId } from '../../../shared/ids';
 import { formatNepaliMonth, thisNepaliMonth } from '../../../shared/nepaliDates';
-import type { Floor, Tenant } from '../model/types';
+import { STARTING_CHARGES } from '../model/choices';
+import type { Floor, RentData, Tenant } from '../model/types';
 import { lastReading } from '../rules/readings';
 import { movedOut, newestTenant } from '../rules/tenants';
 import { useRent } from '../state/RentContext';
-import { floorChange, newRate, rateChange, tenantChange } from '../storage/items';
-import { CheckField } from './CheckField';
+import { chargeChange, floorChange, newRent, rateChange, tenantChange } from '../storage/items';
+import { CheckList } from './CheckList';
 import { MonthField, monthDraft, readMonth } from './MonthField';
 import { readNumber } from './readNumber';
 
@@ -25,7 +26,9 @@ export function MoveInForm({ floor, onClose }: { floor?: Floor; onClose: () => v
   const [first, setFirst] = useState(monthDraft(thisNepaliMonth()));
   const [half, setHalf] = useState<'full' | 'half'>('full');
   const [reading, setReading] = useState(leaving ? String(lastReading(data, leaving)) : '');
-  const [takesMilk, setTakesMilk] = useState(false);
+  // On a new house, the usual charges are added along with the first floor.
+  const charges = data.charges.length ? data.charges : STARTING_CHARGES;
+  const [chargeIds, setChargeIds] = useState(leaving?.chargeIds ?? usualCharges(data));
 
   async function submit() {
     if (!floor && !floorName.trim()) throw new FormError('Name the floor.');
@@ -34,14 +37,13 @@ export function MoveInForm({ floor, onClose }: { floor?: Floor; onClose: () => v
     const newFloor = floor ?? {
       id: newId(),
       name: floorName.trim(),
-      solarMonths: [],
       order: Date.now(),
     };
     const tenant: Tenant = {
       id: newId(),
       floorId: newFloor.id,
       name: name.trim(),
-      takesMilk,
+      chargeIds,
       firstMonth,
       firstIsHalf,
       lastMonth: null,
@@ -52,8 +54,9 @@ export function MoveInForm({ floor, onClose }: { floor?: Floor; onClose: () => v
     const changes = [
       floorChange(newFloor),
       tenantChange(tenant),
-      rateChange(newRate('rent', firstMonth, readNumber(rent, 'Enter the rent.'), tenant.id)),
+      rateChange(newRent(tenant.id, firstMonth, readNumber(rent, 'Enter the rent.'))),
     ];
+    if (!data.charges.length) changes.push(...STARTING_CHARGES.map(chargeChange));
     if (leaving) changes.push(tenantChange(endTenancy(leaving, firstMonth, firstIsHalf)));
 
     await save(changes, { startedAt: saved.device.startedAt ?? Date.now() });
@@ -120,7 +123,16 @@ export function MoveInForm({ floor, onClose }: { floor?: Floor; onClose: () => v
         onChange={setReading}
         hint={leaving && 'Filled in from the last bill. Change it if the meter has moved since.'}
       />
-      <CheckField label="Takes milk" checked={takesMilk} onChange={setTakesMilk} />
+      <CheckList label="Pays for" options={charges} value={chargeIds} onChange={setChargeIds} />
     </FormDialog>
   );
+}
+
+/** What every other floor pays for. On a new house, everything but milk and solar. */
+function usualCharges(data: RentData): string[] {
+  const tenants = data.floors.flatMap((floor) => newestTenant(data, floor.id) ?? []);
+  if (!tenants.length) return ['extra', 'electricity', 'vat'];
+  return data.charges
+    .map((charge) => charge.id)
+    .filter((id) => tenants.every((tenant) => tenant.chargeIds.includes(id)));
 }
