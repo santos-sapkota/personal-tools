@@ -4,7 +4,6 @@ import { today } from '../../../shared/dates';
 import { giveFile } from '../../../shared/files';
 import { OpenBackupForm } from '../forms/OpenBackupForm';
 import { readBackup, writeBackup } from '../storage/backup';
-import type { RentSaved } from '../storage/items';
 import { useOpenForm } from './FormsContext';
 import { useRent } from './RentContext';
 
@@ -49,7 +48,3 @@ export function useChooseBackup() {
     picker.click();
   };
 }
-
-/** How many changes are not in a backup yet. */
-export const countUnsaved = ({ items, device }: RentSaved): number =>
-  [...items.values()].filter((item) => item.changedAt > (device.lastBackupAt ?? 0)).length;

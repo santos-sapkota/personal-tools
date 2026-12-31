@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
+import { countNews } from '../../../shared/sync/merge';
 import type { Item } from './items';
-import { countNews, mergeItems } from './merge';
+import { mergeItems } from './merge';
 
 const item = (key: string, value: unknown, changedAt: number) =>
   ({ key, value, changedAt }) as Item;

@@ -29,7 +29,11 @@ export function EraseForm({ onClose }: { onClose: () => void }) {
       <p>
         {isExample
           ? 'The rent manager will be empty and ready for your own floors.'
-          : `This removes ${data.floors.length} floors and ${data.bills.length} bills from this device. Without a backup, they can’t be brought back later. Money manager isn’t touched.`}
+          : `This removes ${data.floors.length} floors and ${data.bills.length} bills from this device. ${
+              saved.device.lastSyncedAt
+                ? 'The copy in your Google Drive stays, and syncing brings it back.'
+                : 'Without a backup, they can’t be brought back later.'
+            } Money manager isn’t touched.`}
       </p>
     </FormDialog>
   );

@@ -7,6 +7,10 @@ export const sum = (numbers: Iterable<number>): number => {
   return total;
 };
 
+/** "1 bill" or "3 bills" */
+export const countOf = (count: number, thing: string) =>
+  `${count} ${thing}${count === 1 ? '' : 's'}`;
+
 /** Adds to a running total kept in a map, starting from zero. */
 export function addTo<Key>(totals: Map<Key, number>, key: Key, amount: number): void {
   totals.set(key, round2((totals.get(key) ?? 0) + amount));

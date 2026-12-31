@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
-import { canSync, useSync } from '../state/SyncContext';
-import { countChangesSince, useSaveBackup } from '../state/useSaveBackup';
+import { canSync, useSync } from '../../../shared/sync/SyncContext';
+import { countChangesSince } from '../../../shared/sync/merge';
+import { useSaveBackup } from '../state/useSaveBackup';
 import { canSave } from '../storage/database';
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;

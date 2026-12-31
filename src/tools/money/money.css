@@ -1,37 +1,5 @@
 /* What only the money tool needs. Shared pieces are in src/shared/styles. */
 
-/* Sync */
-.sync-button {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.sync-button i {
-  position: absolute;
-  top: 9px;
-  right: 8px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 1px solid var(--background);
-}
-.is-syncing svg {
-  animation: turn 1s linear infinite;
-}
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .is-syncing svg {
-    animation: none;
-    opacity: 0.4;
-  }
-}
-
 /* Home */
 .totals {
   display: flex;

@@ -14,7 +14,7 @@ import { GOOGLE_CLIENT_ID } from './clientId';
 const PERMISSION = 'https://www.googleapis.com/auth/drive.file';
 const SIGN_IN_PAGE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const STARTED = 'personal-tools-sign-in';
-/** Where to go when we can't tell where a sign-in began: the only tool that syncs so far. */
+/** Where to go when we can't tell where a sign-in began. It has to be a tool, to show the message. */
 const USUAL_PLACE = '#/money/home';
 const ONE_HOUR = 60 * 60 * 1000;
 

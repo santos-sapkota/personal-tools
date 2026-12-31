@@ -7,15 +7,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { DeviceInfo } from '../../../shared/storage/itemDatabase';
+import { SyncProvider } from '../../../shared/sync/SyncContext';
 import type { RentData } from '../model/types';
 import { database } from '../storage/database';
-import { toRentData, type DeviceInfo, type RentChange, type RentSaved } from '../storage/items';
+import { toRentData, type RentChange, type RentSaved } from '../storage/items';
+import { rentSync } from '../storage/sync';
 
 interface Rent {
   data: RentData;
   saved: RentSaved;
   /** Saves changes on this device and refreshes every screen. */
-  save: (changes: RentChange[], device?: Partial<DeviceInfo>) => Promise<void>;
+  save: (changes: RentChange[], device?: DeviceInfo) => Promise<void>;
   /** Swaps all records for others. Gives a function that puts the old ones back. */
   replaceEverything: (next: RentSaved) => Promise<() => Promise<void>>;
 }
@@ -32,13 +35,14 @@ export function useRent(): Rent {
 export function RentProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<RentSaved | null>(null);
 
+  const reload = useCallback(async () => setSaved(await database.load()), []);
+
   useEffect(() => {
-    const reload = async () => setSaved(await database.load());
     void reload();
     return database.onChangeInOtherTab(() => void reload());
-  }, []);
+  }, [reload]);
 
-  const save = useCallback(async (changes: RentChange[], device?: Partial<DeviceInfo>) => {
+  const save = useCallback(async (changes: RentChange[], device?: DeviceInfo) => {
     setSaved(await database.save(changes, device));
   }, []);
 
@@ -57,5 +61,13 @@ export function RentProvider({ children }: { children: ReactNode }) {
     () => saved && { data: toRentData(saved.items.values()), saved, save, replaceEverything },
     [saved, save, replaceEverything],
   );
-  return rent && <RentContext value={rent}>{children}</RentContext>;
+  return (
+    rent && (
+      <RentContext value={rent}>
+        <SyncProvider tool={rentSync} saved={rent.saved} reload={reload}>
+          {children}
+        </SyncProvider>
+      </RentContext>
+    )
+  );
 }

@@ -6,12 +6,7 @@ export type RentValue = Floor | Tenant | Rate | Bill;
 export type RentItem = Item<RentValue>;
 export type RentChange = Change<RentValue>;
 
-export interface DeviceInfo {
-  startedAt: number;
-  lastBackupAt: number;
-  isExample: boolean;
-}
-export type RentSaved = Saved<RentValue, Partial<DeviceInfo>>;
+export type RentSaved = Saved<RentValue>;
 
 export const floorChange = (floor: Floor): RentChange => ({
   key: `floor:${floor.id}`,

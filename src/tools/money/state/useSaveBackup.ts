@@ -3,7 +3,6 @@ import { useToast } from '../../../shared/components/Toast';
 import { today } from '../../../shared/dates';
 import { giveFile } from '../../../shared/files';
 import { writeBackup } from '../storage/backup';
-import type { Saved } from '../storage/database';
 import { useMoney } from './MoneyContext';
 
 /** Gives a function that saves a backup file and remembers when. */
@@ -24,7 +23,3 @@ export function useSaveBackup() {
     }
   };
 }
-
-/** How many changes were made after a backup or a sync. */
-export const countChangesSince = ({ items }: Saved, time = 0): number =>
-  [...items.values()].filter((item) => item.changedAt > time).length;

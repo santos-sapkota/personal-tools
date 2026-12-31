@@ -1,29 +1,12 @@
+import { newestOfEach } from '../../../shared/sync/merge';
 import type { Entry } from '../model/types';
 import { accountKey, type Item } from './items';
 
-/** Joins the items of two devices. For each item, whichever changed last wins. */
+/** Joins the items of two devices, keeping the newest of each and any account still in use. */
 export function mergeItems(ours: Map<string, Item>, theirs: Map<string, Item>): Map<string, Item> {
-  const merged = new Map(ours);
-  for (const item of theirs.values()) {
-    const current = merged.get(item.key);
-    if (!current || isNewer(item, current)) merged.set(item.key, item);
-  }
+  const merged = newestOfEach(ours, theirs);
   bringBackUsedAccounts(merged, ours, theirs);
   return merged;
-}
-
-/** If both changed at the same moment, compares the text, so every device picks the same one. */
-export function isNewer(item: Item, other: Item): boolean {
-  if (item.changedAt !== other.changedAt) return item.changedAt > other.changedAt;
-  return JSON.stringify(item.value) > JSON.stringify(other.value);
-}
-
-/** How many items in one set are missing from the other, or newer than there. */
-export function countNews(from: Map<string, Item>, against: Map<string, Item>): number {
-  return [...from.values()].filter((item) => {
-    const other = against.get(item.key);
-    return !other || isNewer(item, other);
-  }).length;
 }
 
 /** One device may delete an unused account while the other adds an entry to it. Keep the account. */

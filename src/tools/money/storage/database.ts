@@ -1,21 +1,12 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { DeviceInfo } from '../../../shared/storage/itemDatabase';
+import { isNewer } from '../../../shared/sync/merge';
 import { upgradeItem, type FirstVersionRecord } from './firstVersion';
 import type { Change, Item } from './items';
-import { isNewer } from './merge';
+
+export type { DeviceInfo };
 
 const NAME = 'personal-tools-money';
-
-/** Facts about this device that are never part of a backup. */
-export interface DeviceInfo {
-  startedAt?: number;
-  lastBackupAt?: number;
-  isExample?: boolean;
-  /** Names this set of records, so sync can tell whether another device has the same one. */
-  recordsId?: string;
-  lastSyncedAt?: number;
-  /** The Google account to sync with. */
-  syncEmail?: string;
-}
 
 interface Schema extends DBSchema {
   items: { key: string; value: Item };
