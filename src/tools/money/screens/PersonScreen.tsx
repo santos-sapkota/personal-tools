@@ -3,8 +3,8 @@ import { ButtonRow, Row } from '../../../shared/components/Rows';
 import { useToast } from '../../../shared/components/Toast';
 import { formatDay, today } from '../../../shared/dates';
 import { newId } from '../../../shared/ids';
-import { round2 } from '../../../shared/numbers';
 import { ADDRESS } from '../addresses';
+import { GENERAL_TOPIC } from '../model/choices';
 import type { Entry, OldBalance } from '../model/types';
 import { effectOf } from '../rules/effects';
 import { topicOf, type PersonBalance } from '../rules/summary';
@@ -82,7 +82,11 @@ function OpenBalance({ balance }: { balance: PersonBalance }) {
   const paid = isHolding ? 'I passed it on' : amount > 0 ? 'They paid me' : 'I paid them';
   return (
     <>
-      <Row title={topic} note={status} value={money(Math.abs(amount), currency)} />
+      <Row
+        title={topic === GENERAL_TOPIC ? status : topic}
+        note={topic === GENERAL_TOPIC ? undefined : status}
+        value={money(Math.abs(amount), currency)}
+      />
       <div className="buttons balance-buttons">
         <button
           onClick={() => openForm({ form: 'entry', draft: settleDraft(data, summary, balance) })}
@@ -103,49 +107,36 @@ interface HistoryLine {
   topic: string;
   currency: string;
   change: number;
-  /** What was open for this topic right after the entry. */
-  balanceAfter: number;
 }
 
 function History({ person }: { person: string }) {
-  const { data, summary, money } = useMoney();
+  const { data, money } = useMoney();
   const openForm = useOpenForm();
   const describe = useDescribeEntry();
-
-  const balanceText = ({ topic, currency, balanceAfter }: HistoryLine) => {
-    if (!balanceAfter) return 'settled';
-    const isHeld = summary.personBalances.some(
-      (balance) => balance.person === person && balance.topic === topic && balance.isHeld,
-    );
-    const status = balanceAfter > 0 ? 'owes you' : isHeld ? 'you keep' : 'you owe';
-    return `${status} ${money(Math.abs(balanceAfter), currency)}`;
-  };
 
   return historyOf(person, data.entries).map((line) => (
     <ButtonRow
       key={line.key}
       title={describe(line.entry).title}
-      note={`${formatDay(line.entry.date)}, ${line.topic}`}
+      note={[formatDay(line.entry.date), line.topic !== GENERAL_TOPIC && line.topic]
+        .filter(Boolean)
+        .join(', ')}
       value={(line.change > 0 ? '+' : '−') + money(Math.abs(line.change), line.currency)}
-      valueNote={balanceText(line)}
       onClick={() => openForm({ form: 'entry', draft: { original: line.entry } })}
     />
   ));
 }
 
-/** Newest first, like the entries, but worked out from the oldest up. */
 function historyOf(person: string, entries: Entry[]): HistoryLine[] {
-  const balances = new Map<string, number>();
-  const lines: HistoryLine[] = [];
-  for (const entry of entries.toReversed()) {
-    const topic = topicOf(entry);
-    const changes = effectOf(entry).people.filter((change) => change.person === person);
-    changes.forEach(({ currency, change }, index) => {
-      const key = topic + currency;
-      const balanceAfter = round2((balances.get(key) ?? 0) + change);
-      balances.set(key, balanceAfter);
-      lines.push({ key: `${entry.id}-${index}`, entry, topic, currency, change, balanceAfter });
-    });
-  }
-  return lines.reverse();
+  return entries.flatMap((entry) =>
+    effectOf(entry)
+      .people.filter((change) => change.person === person)
+      .map(({ currency, change }, index) => ({
+        key: `${entry.id}-${index}`,
+        entry,
+        topic: topicOf(entry),
+        currency,
+        change,
+      })),
+  );
 }

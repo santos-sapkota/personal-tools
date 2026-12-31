@@ -4,6 +4,7 @@ import { AmountField, DateField, TextField } from '../../../../shared/components
 import { FormDialog, messageFor } from '../../../../shared/components/FormDialog';
 import { useToast } from '../../../../shared/components/Toast';
 import { formatDay, today } from '../../../../shared/dates';
+import { GENERAL_TOPIC, ME } from '../../model/choices';
 import { happeningOf } from '../../model/happenings';
 import type { Entry } from '../../model/types';
 import { useMoney } from '../../state/MoneyContext';
@@ -26,6 +27,7 @@ import {
   BillSharingFields,
   DebtFields,
   PersonFields,
+  TopicField,
   TransferFields,
   WhoFields,
 } from './EntryFields';
@@ -51,6 +53,7 @@ export function EntryForm({ start = {}, onClose }: Props) {
   const { original, type } = draft;
   const hasCategory = ['expense', 'income', 'sharedBill'].includes(type);
   const hasProject = ['expense', 'sharedBill', 'given'].includes(type);
+  const hasTopicInDetails = ['sharedBill', 'lent', 'borrowed', 'held', 'oldBalance'].includes(type);
   const categories = categoriesByUse(data, draft);
   const fields = { draft, change };
 
@@ -149,11 +152,12 @@ export function EntryForm({ start = {}, onClose }: Props) {
 
       <details className="more-details">
         <summary>
-          <span>{type === 'expense' ? 'Who for and when' : 'When'}</span>
+          <span>Details</span>
           <span className="soft">{detailsText(draft)}</span>
         </summary>
         <div>
           {type === 'expense' && <WhoFields {...fields} />}
+          {hasTopicInDetails && <TopicField {...fields} />}
           <DateField
             label="Date"
             value={draft.date || today()}
@@ -166,7 +170,7 @@ export function EntryForm({ start = {}, onClose }: Props) {
               onChange={(project) => change({ project })}
               suggestions={projectsIn(data)}
               maxLength={40}
-              placeholder="Optional, such as Pokhara trip"
+              placeholder="Optional"
             />
           )}
         </div>
@@ -175,9 +179,12 @@ export function EntryForm({ start = {}, onClose }: Props) {
   );
 }
 
-/** What the closed details hold, such as "Me, today". */
-function detailsText({ type, forWhom, forWhomName, date, project }: EntryDraft): string {
+/** What the closed details hold, such as "For me, today". */
+function detailsText({ type, forWhom, forWhomName, date, project, topic }: EntryDraft): string {
   const who = forWhom === SOMEONE_ELSE ? forWhomName || 'Someone else' : forWhom;
   const day = !date || date === today() ? 'today' : formatDay(date);
-  return [type === 'expense' && who, day, project].filter(Boolean).join(', ');
+  const matter = topic === GENERAL_TOPIC ? '' : topic;
+  return [type === 'expense' && `For ${who === ME ? 'me' : who}`, matter, project, day]
+    .filter(Boolean)
+    .join(', ');
 }

@@ -155,14 +155,6 @@ export function AccountForm({ account, kind: firstKind = 'bank', onClose }: Prop
         placeholder={NAME_EXAMPLES[kind]}
         hint="A nickname is enough. Never enter a card number."
       />
-      {!account && kind !== 'dollar' && mainCurrency !== 'USD' && (
-        <SelectField
-          label="Currency"
-          value={currency}
-          onChange={setCurrency}
-          options={[mainCurrency, 'USD']}
-        />
-      )}
       <AmountField
         label={`${balanceLabel(kind)} (${currency})`}
         value={balance}
@@ -170,6 +162,22 @@ export function AccountForm({ account, kind: firstKind = 'bank', onClose }: Prop
         placeholder="0"
         hint={balanceHint(kind, account !== undefined)}
       />
+      {!account && kind !== 'dollar' && mainCurrency !== 'USD' && (
+        <details className="more-details">
+          <summary>
+            <span>Currency</span>
+            <span className="soft">{currency}</span>
+          </summary>
+          <div>
+            <SelectField
+              label="Kept in"
+              value={currency}
+              onChange={setCurrency}
+              options={[mainCurrency, 'USD']}
+            />
+          </div>
+        </details>
+      )}
       {kind === 'credit' && (
         <SideBySide>
           <AmountField label="Credit limit" value={limit} onChange={setLimit} />

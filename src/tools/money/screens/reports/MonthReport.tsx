@@ -6,7 +6,6 @@ import { addMonths, formatMonth } from '../../../../shared/dates';
 import { whoChoices } from '../../forms/entry/draft';
 import { spendingByCategory } from '../../rules/reports';
 import { emptyMonth } from '../../rules/summary';
-import { useOpenForm } from '../../state/FormsContext';
 import { useMoney } from '../../state/MoneyContext';
 
 const SHOWN_AT_FIRST = 6;
@@ -19,7 +18,6 @@ interface Props {
 /** One month: what came in, and spending by category against any budgets. */
 export function MonthReport({ month, onMonthChange }: Props) {
   const { data, summary, money, wholeMoney } = useMoney();
-  const openForm = useOpenForm();
   const [person, setPerson] = useState('');
 
   const totals = summary.months.get(month) ?? emptyMonth();
@@ -59,12 +57,14 @@ export function MonthReport({ month, onMonthChange }: Props) {
         <SumLine isTotal label="Left over" value={wholeMoney(totals.kept)} />
       </div>
       <h2 className="section-title">What you spent it on</h2>
-      <SelectField
-        label="Who it was for"
-        options={[['', 'Everyone'], ...whoChoices(data).map((name) => [name, name] as const)]}
-        value={person}
-        onChange={setPerson}
-      />
+      {data.settings.family.length > 0 && (
+        <SelectField
+          label="Who it was for"
+          options={[['', 'Everyone'], ...whoChoices(data).map((name) => [name, name] as const)]}
+          value={person}
+          onChange={setPerson}
+        />
+      )}
       <div className="report-bars">
         {bars.slice(0, SHOWN_AT_FIRST)}
         {bars.length > SHOWN_AT_FIRST && (
@@ -75,9 +75,6 @@ export function MonthReport({ month, onMonthChange }: Props) {
         )}
         {bars.length === 0 && <p className="soft">No spending in this month.</p>}
       </div>
-      <button className="link" onClick={() => openForm({ form: 'budgets' })}>
-        Set budgets
-      </button>
     </>
   );
 }

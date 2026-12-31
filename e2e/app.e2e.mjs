@@ -69,6 +69,11 @@ function actions(page) {
   /** Fills in a form by its labels. Values as [text] choose from a list. */
   async function fill(values) {
     for (const [label, value] of Object.entries(values)) {
+      if (label === 'Details') {
+        await form.locator('summary', { hasText: 'Details' }).click();
+        await fill(value);
+        continue;
+      }
       const chip = form.getByRole('group', { name: label, exact: true });
       if (Array.isArray(value) && (await chip.count())) {
         const more = chip.getByRole('button', { name: 'More…' });
@@ -96,14 +101,20 @@ function actions(page) {
     await fill(usual ? { Category: usual, ...values } : values);
     await submit('Save');
   }
+  /** Settings, with its backup rows open. */
+  async function goToBackups() {
+    await goTo('Settings');
+    const group = page.locator('details', { hasText: 'Backup, export and erase' });
+    if ((await group.getAttribute('open')) === null) await group.locator('summary').first().click();
+  }
   const inAccounts = () => page.locator('.totals b').innerText();
   const picture = (name) => page.screenshot({ path: `${OUTPUT}${name}.png`, fullPage: true });
-  return { button, goTo, form, field, fill, submit, addEntry, inAccounts, picture };
+  return { button, goTo, form, field, fill, submit, addEntry, goToBackups, inAccounts, picture };
 }
 
 async function everydayUse() {
   const app = await openApp();
-  const { page, button, goTo, form, fill, submit, addEntry, inAccounts } = app;
+  const { page, button, goTo, goToBackups, form, fill, submit, addEntry, inAccounts } = app;
 
   // Set up accounts
   assert.equal(await page.getByLabel('Main currency').inputValue(), 'NPR');
@@ -127,7 +138,7 @@ async function everydayUse() {
   await addEntry('I’m keeping someone’s money', {
     Amount: '52000',
     Person: 'Mum',
-    'What is it about?': 'Rent',
+    Details: { 'What is it about?': 'Rent' },
   });
   await addEntry('I gave money', { Amount: '10000', Person: 'Dad' });
   await addEntry('I lent money', { Amount: '3000', Person: 'Hari' });
@@ -220,7 +231,7 @@ async function everydayUse() {
   // Backup, Excel, erase and open again
   await goTo('Home');
   const before = await inAccounts();
-  await goTo('Settings');
+  await goToBackups();
   const backup = await download(page, () => button(/^Save a backup/, false).click(), 'backup.json');
   const csv = await download(page, () => button(/^Export/, false).click(), 'entries.csv');
   assert.match(readFileSync(csv, 'utf8'), /"Lunch"/);
@@ -272,8 +283,8 @@ async function exampleOnEveryScreen() {
     await checkForm(app, 'what happened', size);
     await goTo('People');
     await check(app, 'people', size);
-    await page.getByRole('link', { name: /^Mira Aunty/ }).click();
-    await page.getByRole('heading', { name: 'Mira Aunty' }).waitFor();
+    await page.getByRole('link', { name: /^Maya/ }).click();
+    await page.getByRole('heading', { name: 'Maya' }).waitFor();
     await check(app, 'person', size);
     await goTo('History');
     await check(app, 'entries', size);
@@ -281,6 +292,7 @@ async function exampleOnEveryScreen() {
     await checkForm(app, 'edit entry', size);
     await goTo('Settings');
     await check(app, 'settings', size);
+    await app.goToBackups();
     await button(/^Clear the example data/).click();
     await checkForm(app, 'clear', size);
     await button(/^Monthly budgets/).click();
@@ -394,7 +406,7 @@ async function syncTwoDevices() {
   await computer.page.locator('summary', { hasText: 'Pocket' }).click();
   await computer.button('Edit').click();
   await computer.submit('Delete');
-  await phone.addEntry('Received', { Amount: '50', Into: ['Pocket (Rs 0)'] });
+  await phone.addEntry('Received', { Amount: '50', Into: ['Pocket'] });
   await syncAgain(computer);
   await syncAgain(phone);
   await syncAgain(computer);
@@ -410,7 +422,7 @@ async function syncTwoDevices() {
   await syncAgain(phone);
 
   // Opening a backup makes a new set of records, so each device asks which to keep
-  await phone.goTo('Settings');
+  await phone.goToBackups();
   await phone.button(/^Erase everything/).click();
   await phone.submit('Erase everything');
   await phone.button('Try it with example data').click();

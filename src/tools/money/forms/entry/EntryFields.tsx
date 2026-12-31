@@ -25,15 +25,12 @@ interface FieldsProps {
   change: (changes: Partial<EntryDraft>) => void;
 }
 
-/** Accounts to choose from, with their balances. Hidden ones show only if already chosen. */
+/** Accounts to choose from. Hidden ones show only if already chosen. */
 function useAccountOptions(draft: EntryDraft): [id: string, name: string][] {
-  const { data, summary, money } = useMoney();
+  const { data } = useMoney();
   return data.accounts
     .filter(({ id, hidden }) => !hidden || id === draft.accountId || id === draft.toAccountId)
-    .map(({ id, name, currency }) => {
-      const balance = summary.accountBalances.get(id) ?? 0;
-      return [id, `${name} (${money(balance, currency)})`];
-    });
+    .map(({ id, name }) => [id, name]);
 }
 
 export function AccountFields({ draft, change }: FieldsProps) {
@@ -159,7 +156,6 @@ export function PersonFields({ draft, change }: FieldsProps) {
   const { type } = draft;
   const isBillIPaid = type === 'sharedBill' && !usesNoAccount(draft);
   const isWithOnePerson = !['expense', 'income', 'transfer'].includes(type) && !isBillIPaid;
-  const hasTopic = isWithOnePerson && type !== 'given';
 
   const { mainCurrency } = data.settings;
   const currency = currencyOf(data, draft);
@@ -178,7 +174,10 @@ export function PersonFields({ draft, change }: FieldsProps) {
           maxLength={60}
         />
       )}
-      {hasTopic && <TopicField draft={draft} change={change} />}
+      {/* A repayment must match the matter it clears, so this one stays in view. */}
+      {type === 'repayment' && topicsIn(data).length > 1 && (
+        <TopicField draft={draft} change={change} />
+      )}
       {type === 'sharedBill' && draft.paidBy === 'them' && (
         <AmountField
           label={`Your share (${currency})`}
@@ -205,7 +204,7 @@ export function PersonFields({ draft, change }: FieldsProps) {
   );
 }
 
-function TopicField({ draft, change }: FieldsProps) {
+export function TopicField({ draft, change }: FieldsProps) {
   const { data } = useMoney();
   return (
     <TextField
@@ -214,7 +213,7 @@ function TopicField({ draft, change }: FieldsProps) {
       onChange={(topic) => change({ topic })}
       suggestions={topicsIn(data)}
       maxLength={40}
-      placeholder="Optional, such as Bike or Dhukuti"
+      placeholder="Optional"
     />
   );
 }
@@ -234,8 +233,8 @@ export function BillSharingFields({ draft, change }: FieldsProps) {
         label="Shared with"
         value={draft.sharedWith}
         onChange={(sharedWith) => change({ sharedWith })}
-        placeholder="Asha, Bikash"
-        hint="Separate names with commas. Leave yourself out."
+        placeholder="Names, with commas between"
+        hint="Leave yourself out."
       />
       {shares.length > 0 && (
         <>
@@ -254,7 +253,6 @@ export function BillSharingFields({ draft, change }: FieldsProps) {
           <p>Your share: {money(myShare, currencyOf(data, draft))}</p>
         </>
       )}
-      <TopicField draft={draft} change={change} />
     </>
   );
 }

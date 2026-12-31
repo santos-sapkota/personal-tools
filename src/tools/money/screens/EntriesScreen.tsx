@@ -5,6 +5,7 @@ import { formatLongDay, formatMonth, monthOf, today } from '../../../shared/date
 import { EntryRow } from '../components/EntryRow';
 import { ENTRY_TYPE_NAMES } from '../model/choices';
 import type { Entry, EntryType } from '../model/types';
+import { effectOf } from '../rules/effects';
 import { useOpenForm } from '../state/FormsContext';
 import { useMoney } from '../state/MoneyContext';
 import { useDescribeEntry } from '../state/useDescribeEntry';
@@ -30,7 +31,9 @@ export function EntriesScreen({ accountId: firstAccountId = '' }: { accountId?: 
     (entry.type === 'transfer' && entry.toAccountId === accountId);
   const matchesSearch = (entry: Entry) => {
     const { title, details, amount } = describe(entry);
-    const text = [title, details, amount, entry.amount, ENTRY_TYPE_NAMES[entry.type]].join(' ');
+    const people = effectOf(entry).people.map(({ person }) => person);
+    const kind = ENTRY_TYPE_NAMES[entry.type];
+    const text = [title, details, amount, entry.amount, kind, ...people].join(' ');
     return text.toLowerCase().includes(words);
   };
   const matches = data.entries.filter(

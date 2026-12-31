@@ -42,9 +42,9 @@ export function exampleItems(): Map<string, Item> {
   const settings = settingChanges({
     mainCurrency: 'NPR',
     dollarRate: DOLLAR_RATE,
-    family: ['Partner', 'Mum', 'Dad', 'Aunt', 'Niece'],
+    family: ['Partner', 'Mum', 'Dad', 'Sister'],
     together: 'Partner',
-    providedBefore: { Partner: 412000, Mum: 36500, Dad: 380000, Aunt: 215000, Niece: 9400 },
+    providedBefore: { Partner: 50000, Mum: 40000, Dad: 30000, Sister: 20000 },
     budgets: [
       { category: 'Food', amount: 14000 },
       { category: 'Transport', amount: 5000 },
@@ -152,12 +152,12 @@ function addUsualMonth(monthsAgo: number, on: (day: number, sketch: Sketch) => v
   on(9, move(4000, 'main-bank', 'cash', 'ATM'));
   on(10, spend(1100 + monthsAgo * 60, 'phone-wallet', 'Food', 'Dinner out', 'Together'));
   on(11, spend(650, 'cash', 'Food', 'Lunch'));
-  on(12, loan('held', 52000, 'Mum', 'Rent', 'main-bank', 'House rent received'));
+  on(12, loan('held', 52000, 'Neha', 'Group trip', 'main-bank', 'Money for the group trip'));
   on(13, spend(5200 - monthsAgo * 300, 'credit-card', 'Shopping', 'Clothing'));
   on(15, spend(20, 'dollar-card', 'Phone and subscriptions', 'Software'));
-  if (monthsAgo > 0) on(16, payBack(52000, 'Mum', 'Rent', 'main-bank'));
+  if (monthsAgo > 0) on(16, payBack(52000, 'Neha', 'Group trip', 'main-bank'));
   on(17, spend(900, 'cash', 'Transport', 'Fuel'));
-  on(18, spend(1600 + monthsAgo * 250, 'main-bank', 'Health', 'Medicine', 'Aunt'));
+  on(18, spend(1600 + monthsAgo * 250, 'main-bank', 'Health', 'Medicine', 'Mum'));
   on(23, move(9000, 'main-bank', 'credit-card', 'Card bill'));
 }
 
@@ -172,10 +172,10 @@ function addSpecialEntries(ago: (days: number, sketch: Sketch) => void) {
     note: 'From before this app',
   });
   ago(150, move(30000, 'main-bank', 'dollar-card', 'Card load', 250, 200));
-  ago(120, loan('borrowed', 250000, 'Mira Aunty', 'Dhukuti', 'main-bank', 'First round'));
+  ago(120, loan('borrowed', 250000, 'Maya', 'Loan', 'main-bank', 'Loan from Maya'));
   ago(118, move(200000, 'main-bank', 'shares', 'For shares'));
-  ago(95, spend(42000, 'salary-bank', 'Education', 'College fee', 'Partner'));
-  ago(85, payBack(60000, 'Mira Aunty', 'Dhukuti', 'salary-bank'));
+  ago(95, spend(42000, 'salary-bank', 'Education', 'Online course'));
+  ago(85, payBack(60000, 'Maya', 'Loan', 'salary-bank'));
   ago(66, loan('lent', 4650, 'Suman', 'Flights', 'credit-card', 'Flight ticket'));
   ago(60, { type: 'given', amount: 30000, person: 'Dad', accountId: 'salary-bank' });
   ago(50, loan('borrowed', 12000, 'Nisha', 'General', 'cash'));
@@ -192,9 +192,9 @@ function addSpecialEntries(ago: (days: number, sketch: Sketch) => void) {
     topic: 'General',
   });
   ago(29, payBack(10000, 'Nisha', 'General', 'main-bank'));
-  ago(24, loan('lent', 85000, 'Mira Aunty', 'Bike', 'salary-bank', 'Bike down payment'));
-  ago(20, spend(14500, 'salary-bank', 'Health', 'Hospital', 'Aunt'));
-  ago(14, spend(1200, 'cash', 'Gifts and festivals', 'Birthday', 'Niece'));
+  ago(24, loan('lent', 85000, 'Maya', 'Laptop', 'salary-bank', 'Laptop for Maya'));
+  ago(20, spend(14500, 'salary-bank', 'Health', 'Health check', 'Dad'));
+  ago(14, spend(1200, 'cash', 'Gifts and festivals', 'Birthday', 'Sister'));
   ago(3, {
     type: 'sharedBill',
     paidBy: 'me',

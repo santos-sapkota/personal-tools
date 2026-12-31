@@ -55,8 +55,7 @@ export function FamilyForm({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog title="Family" submitLabel="Save family" onSubmit={submit} onClose={onClose}>
       <p className="soft">
-        People you provide for. Each one gets their own report. The amount is what you had already
-        provided before using this app, if you know it.
+        People you provide for. Each one gets a report. The amount before this app is optional.
       </p>
       {rows.map((row, index) => (
         <SideBySide key={index}>
